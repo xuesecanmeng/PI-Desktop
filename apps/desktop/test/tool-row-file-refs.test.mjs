@@ -5,6 +5,7 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { isRemoteSession, safeSessionSummary, sessionAllows } from "../src/lib/remote-session-safety.ts";
+import * as chatLinks from "../src/lib/chat-links.ts";
 
 /*
  * The opener a tool row's summary and a tool result's file/match list call.
@@ -107,13 +108,7 @@ const { useOpenPreviewTarget } = loadModule("../src/hooks/use-preview-target.ts"
       },
     },
   },
-  "../lib/chat-links": loadModule("../src/lib/chat-links.ts", {
-    "@pi-desktop/shared": await import("@pi-desktop/shared"),
-    "./chat-link-scanner.ts": loadModule("../src/lib/chat-link-scanner.ts", {
-      "./render-diagnostics.ts": { beginRenderDiagnostic: () => () => {} },
-    }),
-    "./render-diagnostics.ts": { beginRenderDiagnostic: () => () => {} },
-  }),
+  "../lib/chat-links": chatLinks,
   "../lib/open-http-url": { openHttpUrl: (...args) => calls.urls.push(args) },
   "../lib/work-panel-tabs": workPanelTabs,
   "./use-chat-session-capability": { useChatSessionCapability: () => true },

@@ -17,6 +17,8 @@
  */
 
 import { formatSessionLink, parseSessionLinkToken } from "@pi-desktop/shared";
+import type { Processor } from "unified";
+import { remarkWindowsFileDestinations } from "./remark-windows-file-destinations.ts";
 import {
   CHAT_LINK_SCAN_LIMITS,
   createChatLinkScanBudget,
@@ -242,10 +244,14 @@ export type ChatPreviewTarget =
   | { kind: "url"; url: string }
   | { kind: "session"; sessionId: string };
 
-function fileTargetHref(target: Extract<ChatPreviewTarget, { kind: "file" }>): string {
-  const position = target.line === undefined ? ""
-    : ":" + target.line + (target.column === undefined ? "" : ":" + target.column);
-  return position ? encodeURIComponent(target.path + position) : encodeWindowsPathForHref(target.path);
+/** URLs and session tokens may still be implicit; local files must be explicit. */
+export function resolveNonFilePreviewTarget(
+  text: string,
+): Exclude<ChatPreviewTarget, { kind: "file" }> | null {
+  const trimmed = text.trim();
+  const sessionId = parseSessionLinkToken(trimmed);
+  if (sessionId) return { kind: "session", sessionId };
+  return isHttpUrl(trimmed) ? { kind: "url", url: trimmed } : null;
 }
 
 /** Resolve one raw chat token into a previewable target, or null. */
@@ -255,9 +261,8 @@ export function resolvePreviewTarget(
   baseDir?: string | null,
 ): ChatPreviewTarget | null {
   const trimmed = text.trim();
-  const sessionId = parseSessionLinkToken(trimmed);
-  if (sessionId) return { kind: "session", sessionId };
-  if (isHttpUrl(trimmed)) return { kind: "url", url: trimmed };
+  const nonFileTarget = resolveNonFilePreviewTarget(trimmed);
+  if (nonFileTarget) return nonFileTarget;
   const position = parseFileRefPosition(trimmed);
   const pathText = position
     ? trimmed.replace(/[.,!?;:，。！？；：]+$/u, "")
@@ -343,14 +348,14 @@ export function getToolPreviewTarget(
   return null;
 }
 
-export type ChatTextSegment =
+export type ChatTextSegment<T extends ChatPreviewTarget = ChatPreviewTarget> =
   | { kind: "text"; text: string }
   | {
       kind: "target";
       text: string;
       /** Compact leaf label for file chips; the raw token for URLs. */
       label: string;
-      target: ChatPreviewTarget;
+      target: T;
     };
 
 // Unmarked first-segment spaces cannot be distinguished from prose. Retry
@@ -403,18 +408,17 @@ function spacedRefDisposition(
   return PROSE_INTRODUCERS.has(firstWord) ? "retry" : "skip";
 }
 
-function splitChatTextWithBudget(
+function splitChatTextWithBudget<T extends ChatPreviewTarget>(
   text: string,
-  root?: string | null,
-  baseDir?: string | null,
+  resolveTarget: (raw: string) => T | null,
   budget: ChatLinkScanBudget = createChatLinkScanBudget(),
-): ChatTextSegment[] {
-  const segments: ChatTextSegment[] = [];
+): ChatTextSegment<T>[] {
+  const segments: ChatTextSegment<T>[] = [];
   let last = 0;
   const { candidates } = scanChatLinkCandidates(
     text,
     budget,
-    (raw) => resolvePreviewTarget(raw, root, baseDir),
+    resolveTarget,
     spacedRefDisposition,
   );
   for (const { start, end, raw, target } of candidates) {
@@ -440,7 +444,7 @@ export function splitChatText(
   root?: string | null,
   baseDir?: string | null,
 ): ChatTextSegment[] {
-  return splitChatTextWithBudget(text, root, baseDir);
+  return splitChatTextWithBudget(text, (raw) => resolvePreviewTarget(raw, root, baseDir));
 }
 
 /** Minimal mdast node the markdown rewriter understands. */
@@ -466,14 +470,12 @@ function normalizeMarkdownLinkDestination(node: MdastNode): void {
 }
 
 /**
- * Turn bare file/URL tokens in markdown phrasing into link nodes so the
- * existing markdown Anchor handler can preview them. Skips fenced code,
- * inline code, and existing links/images.
+ * Normalize explicit file links and linkify only URL/session tokens. Plain
+ * filenames and paths remain literal, including inside inline code. Existing
+ * links, images and fenced code are never implicitly linked.
  */
 export function linkifyMdastTree(
   tree: MdastNode | null | undefined,
-  root?: string | null,
-  baseDir?: string | null,
 ): void {
   const budget = createChatLinkScanBudget();
   const finishDiagnostic = beginRenderDiagnostic("markdown-linkify-tree");
@@ -505,13 +507,6 @@ export function linkifyMdastTree(
     for (const child of node.children) {
       if (!child || typeof child.type !== "string") continue;
       if (!nextSkip && child.type === "inlineCode" && typeof child.value === "string") {
-        // The reported path in #1169 arrives as inline code; a code run that
-        // resolves to a real file reference becomes a link (styled inline
-        // code stays intact via the renderer's own code handling). A spaced
-        // token must still look path-like the way the text scanner demands —
-        // absolute or drive-letter anchored — so ordinary prose code runs
-        // never turn into chips.
-        let target: ChatPreviewTarget | null = null;
         const withinBudget =
           child.value.length <= CHAT_LINK_SCAN_LIMITS.maxFileCandidateCodeUnits &&
           budget.fileCandidates < CHAT_LINK_SCAN_LIMITS.maxFileCandidates &&
@@ -521,30 +516,20 @@ export function linkifyMdastTree(
         if (withinBudget) {
           budget.fileCandidates += 1;
           budget.workCodeUnits += child.value.length * 2;
-          const value = child.value.trim();
-          const spacedPathLike = /^[A-Za-z]:[\\/]/.test(value) || value.startsWith("/") || value.startsWith("~/");
-          target = spacedPathLike || !value.includes(" ")
-            ? resolvePreviewTarget(value, root, baseDir)
-            : null;
-          if (target) budget.links += 1;
-        }
-        if (target) {
-          const url =
-            target.kind === "url"
-              ? target.url
-              : target.kind === "session"
-                ? formatSessionLink(target.sessionId)
-                : fileTargetHref(target);
-          next.push({
-            type: "link",
-            url,
-            children: [child],
-          });
-          continue;
+          const target = resolveNonFilePreviewTarget(child.value);
+          if (target) {
+            budget.links += 1;
+            next.push({
+              type: "link",
+              url: target.kind === "url" ? target.url : formatSessionLink(target.sessionId),
+              children: [child],
+            });
+            continue;
+          }
         }
       }
       if (!nextSkip && child.type === "text" && typeof child.value === "string") {
-        const segments = splitChatTextWithBudget(child.value, root, baseDir, budget);
+        const segments = splitChatTextWithBudget(child.value, resolveNonFilePreviewTarget, budget);
         if (segments.length === 1 && segments[0].kind === "text") {
           next.push(child);
           continue;
@@ -557,9 +542,7 @@ export function linkifyMdastTree(
           const url =
             segment.target.kind === "url"
               ? segment.target.url
-              : segment.target.kind === "session"
-                ? formatSessionLink(segment.target.sessionId)
-                : fileTargetHref(segment.target);
+              : formatSessionLink(segment.target.sessionId);
           next.push({
             type: "link",
             url,
@@ -581,13 +564,11 @@ export function linkifyMdastTree(
  * back; returning the transformer itself makes unified invoke it with
  * `tree === undefined` and crash on `tree.type` when a session paints.
  */
-export function remarkChatFileLinks(
-  root?: string | null,
-  baseDir?: string | null,
-) {
-  return function remarkChatFileLinksPlugin() {
+export function remarkChatFileLinks() {
+  return function remarkChatFileLinksPlugin(this: Processor) {
+    this.use(remarkWindowsFileDestinations);
     return (tree: MdastNode) => {
-      linkifyMdastTree(tree, root, baseDir);
+      linkifyMdastTree(tree);
     };
   };
 }

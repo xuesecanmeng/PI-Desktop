@@ -1584,8 +1584,12 @@ Project drag/drop follows these patterns:
   Local `file:` Markdown URLs are converted to file references before
   sanitization, not admitted as native links. `path:line[:column]`,
   `path:line-range` and GitHub `path#Lline[-Lend]` retain source navigation
-  from plain text, inline code and Markdown links, including HTML; ranges open
-  at their starting line. Ambiguous shorthand paths do not resolve. Unavailable
+  in verified user references, tool references and explicit Markdown file links,
+  including HTML; ranges open at their starting line. Assistant prose and
+  inline-code file mentions stay non-interactive even when the file exists;
+  inline/reference Markdown links, including code-formatted labels, express
+  file-opening intent. URL and session-link recognition is unchanged. Ambiguous
+  shorthand paths do not resolve. Unavailable
   browser views report an error without auto-enabling.
   The address handed to
   the work panel follows the folder that answered: a file of the primary folder

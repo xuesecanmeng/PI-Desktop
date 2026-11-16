@@ -17,6 +17,7 @@ import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { readTranscriptSource } from "./helpers/source-contracts.mjs";
+import * as chatLinks from "../src/lib/chat-links.ts";
 
 const read = (relative) => readFileSync(new URL(relative, import.meta.url), "utf8");
 
@@ -132,13 +133,7 @@ const previewTarget = loadModule("../src/hooks/use-preview-target.ts", {
       },
     },
   },
-  "../lib/chat-links": loadModule("../src/lib/chat-links.ts", {
-    "@pi-desktop/shared": sharedPackage,
-    "./chat-link-scanner.ts": loadModule("../src/lib/chat-link-scanner.ts", {
-      "./render-diagnostics.ts": { beginRenderDiagnostic: () => () => {} },
-    }),
-    "./render-diagnostics.ts": { beginRenderDiagnostic: () => () => {} },
-  }),
+  "../lib/chat-links": chatLinks,
   "../lib/open-http-url": { openHttpUrl: (...args) => calls.urls.push(args) },
   "../lib/work-panel-tabs": loadModule("../src/lib/work-panel-tabs.ts", {}),
 });
@@ -163,9 +158,7 @@ const { useChatFileMenu, useChatFileMenuItems } = loadModule(
       IconGlobe: () => null,
       IconVSCode: () => null,
     },
-    "../lib/chat-links": {
-      isHtmlFilePath: (path) => /\.html?$/i.test(path),
-    },
+    "../lib/chat-links": chatLinks,
     "../components/ContextMenu": {
       useContextMenu: () => ({
         contextMenu: null,
@@ -492,7 +485,7 @@ const toolRow = read("../src/features/chat/transcript/ToolRow.tsx");
 const toolDetails = read("../src/components/ToolDetails.tsx");
 const shared = read("../src/features/chat/transcript/shared.tsx");
 
-test("every transcript surface that names a file opens that item", () => {
+test("explicit transcript file references open their own item", () => {
   // The chip a user turn renders owns the same item its row does, next to the
   // thumbnail that names the same attachment a second way.
   assert.match(
@@ -520,9 +513,8 @@ test("every transcript surface that names a file opens that item", () => {
     /<MarkdownFileMenuContext\.Provider value=\{openMarkdownFileMenu\}>/,
   );
   assert.match(markdown, /<ContextMenu state=\{fileMenu\} onClose=\{closeFileMenu\} \/>/);
-  // Inline code, a file link, and a local image each hand their own reference
-  // to that surface; `./` and `../` keep the markdown base beside the path.
-  assert.match(markdown, /openFileMenu\(event, \{ path: text \?\? target\.path, baseDir \}\)/);
+  // Explicit file links and local images hand their own reference to the
+  // menu; `./` and `../` keep the markdown base beside the path.
   assert.match(markdown, /openFileMenu\(event, \{ path: ref, baseDir \}\)/);
   assert.match(markdown, /openFileMenu\(event, \{ path: localRef, baseDir \}\)/);
   assert.match(markdown, /onContextMenu=\{onLocalContextMenu\}/);

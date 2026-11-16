@@ -6,6 +6,7 @@ import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
+import { unified } from "unified";
 import {
   fileDirOf,
   getToolPreviewTarget,
@@ -145,10 +146,8 @@ test("explicit Markdown destinations keep their href without a file extension (i
   assert.ok(!/<a href=/i.test(trailingMarkup), trailingMarkup);
 });
 
-test("positioned HTML references preserve source navigation through Markdown sanitization", () => {
+test("explicit positioned HTML references preserve source navigation through Markdown sanitization", () => {
   for (const source of [
-    "Source: animation.html:12:3",
-    "`animation.html:12:3`",
     "[Source](animation.html:12:3)",
     "[Source](<D:/person/animation.html:12:3>)",
   ]) {
@@ -175,7 +174,7 @@ test("file URL links survive sanitization only as references for main-process re
   }
 });
 
-test("Markdown link normalization leaves web, relative, automatic, and unsafe links alone", () => {
+test("Markdown preserves explicit links, keeps implicit files literal, and rejects unsafe schemes", () => {
   const httpMarkup = renderSanitizedMarkdown("[web](https://example.com/a%20b)");
   assert.match(httpMarkup, /href="https:\/\/example\.com\/a%20b"/);
 
@@ -184,7 +183,7 @@ test("Markdown link normalization leaves web, relative, automatic, and unsafe li
 
   const autoPath = String.raw`D:\person\test.js`;
   const autoMarkup = renderSanitizedMarkdown(`Open ${autoPath}`);
-  assert.match(autoMarkup, /href="D%3A%5Cperson%5Ctest\.js"/);
+  assert.doesNotMatch(autoMarkup, /href=/);
 
   for (const destination of [
     "javascript:alert%281%29",
@@ -605,7 +604,7 @@ test("ambiguous bare names stay plain while prose still links single tokens", ()
   linkifyMdastTree(tree, ROOT);
   assert.deepEqual(
     tree.children[0].children.filter((node) => node.type === "link").map((node) => node.url),
-    ["my file.md", "App.tsx"],
+    [],
   );
   const markup = renderToStaticMarkup(
     React.createElement(ReactMarkdown, {
@@ -613,8 +612,7 @@ test("ambiguous bare names stay plain while prose still links single tokens", ()
       children: 'Open @"my file.md" and see App.tsx',
     }),
   );
-  assert.match(markup, /href="my%20file\.md"/);
-  assert.match(markup, /href="App\.tsx"/);
+  assert.doesNotMatch(markup, /<a(?:\s|>)/);
 });
 
 test("splitChatText linkifies embedded refs and keeps literals", () => {
@@ -667,65 +665,26 @@ test("splitChatText turns composer @paths into leaf-name chips", () => {
   assert.equal(files[2].label, "uuid-photo.png");
 });
 
-test("linkifyMdastTree turns bare paths and resolvable inline code into links", () => {
+test("linkifyMdastTree leaves implicit file paths and inline code unchanged", () => {
   const tree = {
     type: "root",
     children: [
-      {
-        type: "paragraph",
-        children: [{ type: "text", value: "See apps/desktop/src/App.tsx please" }],
-      },
+      { type: "paragraph", children: [{ type: "text", value: "See apps/desktop/src/App.tsx please" }] },
       { type: "inlineCode", value: "apps/desktop/src/App.tsx" },
       { type: "inlineCode", value: "some ordinary prose here" },
-      {
-        type: "link",
-        url: "https://example.com",
-        children: [{ type: "text", value: "apps/desktop/src/App.tsx" }],
-      },
+      { type: "link", url: "https://example.com", children: [{ type: "text", value: "apps/desktop/src/App.tsx" }] },
     ],
   };
-  linkifyMdastTree(tree, ROOT);
-  assert.equal(tree.children[0].children[1].type, "link");
-  assert.equal(tree.children[0].children[1].url, "apps/desktop/src/App.tsx");
-  // A resolvable inline-code path becomes a link whose child stays inline code (#1169).
-  assert.equal(tree.children[1].type, "link");
-  assert.equal(tree.children[1].url, "apps/desktop/src/App.tsx");
-  assert.equal(tree.children[1].children[0].type, "inlineCode");
-  // A spaced prose code run is not path-like and stays plain inline code.
-  assert.equal(tree.children[2].type, "inlineCode");
-  assert.equal(tree.children[3].children[0].type, "text");
+  const expected = structuredClone(tree);
+  linkifyMdastTree(tree);
+  assert.deepEqual(tree, expected);
 });
 
-test("linkifyMdastTree links a spaced Windows path in inline code (#1169)", () => {
-  const tree = {
-    type: "root",
-    children: [
-      {
-        type: "paragraph",
-        children: [{ type: "inlineCode", value: "C:/demo project/readme.md" }],
-      },
-    ],
-  };
-  // The issue's workspace root is the spaced directory itself, so the
-  // reference resolves under it; the link keeps the full source path.
-  linkifyMdastTree(tree, "C:\\demo project");
-  assert.equal(tree.children[0].children[0].type, "link");
-  assert.equal(
-    tree.children[0].children[0].url,
-    encodeURIComponent("C:/demo project/readme.md"),
-  );
-
-  const markup = renderToStaticMarkup(
-    React.createElement(ReactMarkdown, {
-      remarkPlugins: [remarkChatFileLinks("C:\\demo project")],
-      children: "`C:/demo project/readme.md`",
-    }),
-  );
-  assert.ok(
-    markup.includes(
-      '<a href="C%3A%2Fdemo%20project%2Freadme.md"><code>C:/demo project/readme.md</code></a>',
-    ),
-  );
+test("spaced Windows paths require explicit Markdown links, including code labels", () => {
+  const literal = renderSanitizedMarkdown("`C:/demo project/readme.md`");
+  assert.doesNotMatch(literal, /<a(?:\s|>)/);
+  const markup = renderSanitizedMarkdown("[`readme.md`](<C:/demo project/readme.md>)");
+  assertMarkdownLinkClick(markup, "C:/demo project/readme.md");
 });
 
 test("linkifyMdastTree ignores a missing tree instead of reading type", () => {
@@ -738,20 +697,20 @@ test("linkifyMdastTree ignores a missing tree instead of reading type", () => {
 test("remarkChatFileLinks is a unified attacher, not a transformer", () => {
   const plugin = remarkChatFileLinks(ROOT);
   // unified.use(plugin) calls plugin() at freeze with no tree.
-  const transformer = plugin();
+  const transformer = plugin.call(unified());
   assert.equal(typeof transformer, "function");
   const tree = {
     type: "root",
     children: [
       {
         type: "paragraph",
-        children: [{ type: "text", value: "See apps/desktop/src/App.tsx" }],
+        children: [{ type: "text", value: "See https://example.com" }],
       },
     ],
   };
   transformer(tree);
   assert.equal(tree.children[0].children[1].type, "link");
-  assert.equal(tree.children[0].children[1].url, "apps/desktop/src/App.tsx");
+  assert.equal(tree.children[0].children[1].url, "https://example.com");
 });
 
 test("parseFileRef accepts unicode filenames and home paths", () => {
@@ -806,26 +765,13 @@ test("splitChatText keeps outside absolute paths whole and home paths plain", ()
   );
 });
 
-test("markdown linkification encodes a Windows file path without losing its source text", () => {
-  const path = "C:\\demo project\\readme.md";
-  const tree = { type: "root", children: [{ type: "paragraph", children: [{ type: "text", value: `Open ${path}` }] }] };
-  linkifyMdastTree(tree, "C:\\demo project");
-  const link = tree.children[0].children.find((node) => node.type === "link");
-  assert.equal(link.url, encodeURIComponent(path));
-  assert.equal(link.children[0].value, path);
-  const markup = renderToStaticMarkup(
-    React.createElement(ReactMarkdown, {
-      remarkPlugins: [remarkChatFileLinks("C:\\demo project")],
-      children: `Open ${path}`,
-    }),
-  );
-  assert.match(markup, /href="C%3A%5Cdemo%20project%5Creadme.md"/);
-  const unc = "\\\\server\\my share\\page.md";
-  const uncTree = { type: "root", children: [{ type: "paragraph", children: [{ type: "text", value: `Open ${unc}` }] }] };
-  linkifyMdastTree(uncTree, ROOT);
-  const uncLink = uncTree.children[0].children.find((node) => node.type === "link");
-  assert.equal(uncLink.url, encodeURIComponent(unc));
-  assert.equal(uncLink.children[0].value, unc);
+test("explicit Markdown links encode Windows and UNC paths without changing their targets", () => {
+  for (const path of [String.raw`C:\demo project\readme.md`, String.raw`\\server\my share\page.md`]) {
+    const tree = { type: "root", children: [{ type: "link", url: path, children: [{ type: "text", value: "Open" }] }] };
+    linkifyMdastTree(tree);
+    assert.equal(tree.children[0].url, encodeURIComponent(path));
+    assertMarkdownLinkClick(renderSanitizedMarkdown("[Open](<" + path + ">)"), path);
+  }
 });
 
 test("a relative Unicode Markdown anchor reaches the local file opener", () => {

@@ -115,6 +115,9 @@ app.setPath("userData", join(temporary, "profile"));
 await app.whenReady();
 try {
   for (const base of [project, worktree]) {
+    await mkdir(join(base, ".hidden"), { recursive: true });
+    await writeFile(join(base, ".hidden", "_report.txt"), "WINDOWS_LINK_FIXTURE");
+    await writeFile(join(base, ".hidden", "_mixed.txt"), "MIXED_WINDOWS_LINK_FIXTURE");
     const directory = join(base, "outputs", "会计资料");
     await mkdir(join(directory, "nested"), { recursive: true });
     await mkdir(join(directory, "folder.html"), { recursive: true });
@@ -182,7 +185,7 @@ app.whenReady().then(() => import("./main.mjs")).catch((error) => { console.erro
     const line = output.split(/\r?\n/).find((value) => value.startsWith("FILE_OPENING_PROBE "));
     assert.ok(line, output.slice(-8000));
     const result = JSON.parse(line.slice("FILE_OPENING_PROBE ".length));
-    assert.deepEqual(result, { defaults: true, unifiedHtml: true, nativeMenu: true, htmlSubmenu: true, menuKinds: true, menuLifecycle: true, directoryBrowsing: true, persisted: true, systemOpening: true, invalidPaths: true, worktree: true, externalFiles: true });
+    assert.deepEqual(result, { explicitOnly: true, nativeWindowsPaths: process.platform === "win32", defaults: true, unifiedHtml: true, nativeMenu: true, htmlSubmenu: true, menuKinds: true, menuLifecycle: true, directoryBrowsing: true, persisted: true, systemOpening: true, invalidPaths: true, worktree: true, externalFiles: true });
   } finally {
     assert.ok(temp.startsWith(join(root, "apps/desktop/.file-opening-ui-")));
     await rm(temp, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });

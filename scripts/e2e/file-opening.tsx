@@ -22,6 +22,8 @@ const htmlFolderAlias = `${directory}/alias.HTML`;
 const missingHtml = `${directory}/missing.html`;
 const outside = config.outside.replaceAll("\\", "/");
 const externalFile = `${outside}/交接 # 100%.md`;
+const nativeWindowsFile = config.project.replaceAll("/", "\\") + "\\.hidden\\_report.txt";
+const mixedWindowsFile = config.project.replaceAll("\\", "/") + "\\.hidden\\_mixed.txt";
 await i18n.use(initReactI18next).init({
   lng: "en",
   fallbackLng: "en",
@@ -51,6 +53,11 @@ function Harness() {
         useAppStore.setState({ settings: next });
       }} />
       <Markdown source={`[Open file](<${file}>)\n\n[Open HTML](<${page}>)\n\n[Open directory](<${directory}>)\n\n[Open special file](<${specialFile}>)\n\n[HTML-named directory](<${htmlFolder}>)\n\n[HTML-named directory alias](<${htmlFolderAlias}>)\n\n[Missing HTML](<${missingHtml}>)\n\n[Open outside file](<${externalFile}>)\n\n[Open outside directory](<${outside}>)`} />
+      <section data-file-link-literals>
+        <Markdown source={"`00-config.yaml` and `README.md` plus " + file + " and `" + file + "`"} />
+      </section>
+      {window.piDesktop.platform === "win32" && <Markdown source={"[`_report.txt`](<" + nativeWindowsFile + ">)"} />}
+      {window.piDesktop.platform === "win32" && <Markdown source={"[`_mixed.txt`](<" + mixedWindowsFile + ">)"} />}
       {activeTab?.kind === "file" && <FilesTab />}
     </>
   );
@@ -142,6 +149,17 @@ function pathFromVSCode(url: string) {
 }
 Object.assign(window, {
   async fileOpeningProbe() {
+    const literals = document.querySelector("[data-file-link-literals]");
+    check(literals && !literals.querySelector("a, button.chat-code-link"), "implicit filenames became interactive");
+    check((await window.piDesktop.invoke("fixture/lookups") as string[]).length === 0, "rendering queried file candidates");
+    if (window.piDesktop.platform === "win32") {
+      clickLink("_report.txt");
+      await until(() => currentTab()?.location === ".hidden/_report.txt", "native Windows destination lost a separator");
+      check(await lookupCount(nativeWindowsFile.replaceAll("\\", "/")) === 1, "code-label link opened more than once");
+      clickLink("_mixed.txt");
+      await until(() => currentTab()?.location === ".hidden/_mixed.txt", "mixed Windows destination lost a separator");
+      check(await lookupCount(mixedWindowsFile.replaceAll("\\", "/")) === 1, "mixed Windows link opened more than once");
+    }
     check(useAppStore.getState().settings.fileOpenTarget === "workpanel", "file default changed");
     check(!document.querySelector('[aria-label="HTML file opening"]'), "obsolete HTML preference is still visible");
     clickLink("Open file");
@@ -286,7 +304,7 @@ Object.assign(window, {
     await until(() => useAppStore.getState().settings.fileOpenTarget === "workpanel", "built-in preference did not save");
     clickLink("Open outside directory");
     await until(() => document.querySelector('.file-tree button[title$="交接 # 100%.md"]'), "external directory could not be browsed");
-    return { defaults: true, unifiedHtml: true, nativeMenu: true, htmlSubmenu: true, menuKinds: true, menuLifecycle: true, directoryBrowsing: true, persisted: true, systemOpening: true, invalidPaths: true, worktree: true, externalFiles: true };
+    return { explicitOnly: true, nativeWindowsPaths: window.piDesktop.platform === "win32", defaults: true, unifiedHtml: true, nativeMenu: true, htmlSubmenu: true, menuKinds: true, menuLifecycle: true, directoryBrowsing: true, persisted: true, systemOpening: true, invalidPaths: true, worktree: true, externalFiles: true };
   },
 });
 await window.piDesktop.invoke("fixture/ready");

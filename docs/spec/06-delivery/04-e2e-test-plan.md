@@ -1,5 +1,25 @@
 # 04. E2E Test Plan
 
+### E2E-CHAT-explicit-file-links-and-native-windows-destinations
+
+- Render an assistant export plan with nonexistent YAML names, existing bare
+  filenames, and relative/absolute paths in both prose and inline code. They
+  remain non-interactive, including during streaming; rendering makes no file
+  lookup. Explicit inline/reference Markdown links still open files/directories.
+- Click a code-label link to a real Windows file under `.hidden` with an
+  underscore-prefixed name. Its original separators reach Main, the correct
+  file opens exactly once, and no nested file button is rendered. Preserve
+  configured destinations, source navigation, worktree rebinding, and menus.
+- Cover raw drive/UNC/dot-relative paths, mixed separators, angle wrappers,
+  reference definitions,
+  spaces, Unicode, character references, pre-escaped/encoded targets, code blocks,
+  source offsets, unsafe schemes, and unchanged URL/session/user-file behavior.
+- Automated coverage: `markdown-file-links.test.mjs`, `chat-links.test.mjs`,
+  `chat-link-scanner-bounds.test.mjs`, and the isolated Electron Main/renderer
+  user path in `file-opening-user-path.test.mjs` / `scripts/e2e/file-opening.tsx`.
+  Native Windows click coverage runs on Windows; string/render contracts run
+  on every platform. No provider or running user instance is used.
+
 ### E2E-USAGE-explicit-zero-cache
 
 - Complete a controlled Pi request with nonzero input/output and explicit zero
@@ -15091,15 +15111,14 @@ are withdrawn with ADR 0165.
   call; keep a same-name file in another project directory and one file outside
   every allowed root. Repeat the path-recognition checks with a POSIX project
   path containing a space on macOS or Linux.
-- **Steps**: 1) Click the full path in the Write row. 2) Click the same full
-  path as inline code and as ordinary text in the assistant reply. On Windows,
-  also click it as a Markdown link with an angle-bracketed destination, for
-  example `[readme.md](<C:\workspace with spaces\readme.md>)`. 3) Click a
-  relative path whose middle directory contains a space, then a first-segment
-  spaced path using an explicit `@"..."` reference. 4) Click the outside
-  absolute path.
-- **Expected**: Every existing local reference opens the exact file according to
-  the configured destination; no path is truncated or redirected to a same-name
+- **Steps**: 1) Click the full path in the Write row. 2) Check that the same
+  path as inline code or ordinary text in the assistant reply is not clickable.
+  Click an explicit Markdown link instead; on Windows use an angle-bracketed
+  destination, for example `[readme.md](<C:\workspace with spaces\readme.md>)`.
+  3) Click explicit Markdown links to relative paths with spaces and verified
+  user-message `@"..."` references. 4) Click an explicit outside absolute link.
+- **Expected**: Each interactive existing reference opens the exact file according
+  to the configured destination; assistant file mentions stay non-interactive; no path is truncated or redirected to a same-name
   file. The Windows Markdown link reaches the opener with its original drive path.
   In built-in mode an outside file opens in the host viewer; system mode uses the
   OS association. A missing file reports that no file matches.

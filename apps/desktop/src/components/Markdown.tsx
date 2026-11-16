@@ -79,7 +79,7 @@ import {
   handleMarkdownFileLinkClick,
   resolveMarkdownFileRef,
   remarkChatFileLinks,
-  resolvePreviewTarget,
+  resolveNonFilePreviewTarget,
   safeDecodeUri,
   toWorkspaceRel,
 } from "../lib/chat-links";
@@ -522,53 +522,30 @@ function InlineCode({
   ...rest
 }: ComponentProps<"code"> & { node?: unknown }) {
   const localToolsAllowed = useChatSessionCapability("canUseLocalTools");
-  const root = useAppStore((s) => localToolsAllowed ? s.workspace?.path : undefined);
-  const baseDir = useContext(MarkdownBaseDirContext);
-  const openFileRef = useOpenChatFileRef();
-  const openFileMenu = useContext(MarkdownFileMenuContext);
   const text = typeof children === "string" ? children : null;
   const target =
     text && !className && !text.includes("\n")
-      ? resolvePreviewTarget(text, root, baseDir)
+      ? resolveNonFilePreviewTarget(text)
       : null;
-  const fileTitle = usePreviewTitle("file");
   const urlTitle = usePreviewTitle("url");
   if (!target || !localToolsAllowed) {
-    return (
-      <code className={className} {...rest}>
-        {children}
-      </code>
-    );
+    return <code className={className} {...rest}>{children}</code>;
   }
   return (
     <button
       type="button"
       className="chat-code-link"
-      title={target.kind === "file" ? fileTitle : urlTitle}
+      title={urlTitle}
       onClick={() => {
         if (!localToolsAllowed) return;
-        if (target.kind === "file") {
-          openFileRef(target.path, baseDir, undefined, {
-            line: target.line, column: target.column,
-          });
-          return;
-        }
         if (target.kind === "session") {
           void useAppStore.getState().selectSession(target.sessionId).catch(() => undefined);
           return;
         }
         openHttpUrl(target.url);
       }}
-      onContextMenu={
-        target.kind === "file" && openFileMenu
-          ? (event) =>
-              openFileMenu(event, { path: text ?? target.path, baseDir })
-          : undefined
-      }
     >
-      <code className={className} {...rest}>
-        {children}
-      </code>
+      <code className={className} {...rest}>{children}</code>
     </button>
   );
 }
@@ -891,15 +868,11 @@ const Block = memo(function MarkdownBlock({
   originalRaw,
   sourceOffset,
   renderDiagrams,
-  workspaceRoot,
-  baseDir,
 }: {
   raw: string;
   originalRaw: string;
   sourceOffset: number;
   renderDiagrams: boolean;
-  workspaceRoot?: string | null;
-  baseDir?: string;
 }) {
   const context = useMemo(
     () => ({
@@ -916,9 +889,9 @@ const Block = memo(function MarkdownBlock({
       // bracket-display plugin can promote them to display math after
       // remark-math parses the pre-normalized `$$ … $$` form.
       remarkLatexBracketDisplay(originalRaw),
-      remarkChatFileLinks(workspaceRoot, baseDir),
+      remarkChatFileLinks(),
     ],
-    [originalRaw, workspaceRoot, baseDir],
+    [originalRaw],
   );
   const positionedRehypePlugins = useMemo(
     () => [...rehypePlugins!, [rehypeSourcePositions, { offset: sourceOffset }]] as Options["rehypePlugins"],
@@ -964,8 +937,6 @@ export const Markdown = memo(function Markdown({
   /** Workspace-relative directory of the source file, for `./` / `../` links. */
   baseDir?: string;
 }) {
-  const workspaceRoot = useAppStore((s) => s.workspace?.path);
-
   /*
     One menu for every file reference in this tree. Its blocks are memoized and
     rendered through the same component map, so the surface is asked for by the
@@ -1042,8 +1013,6 @@ export const Markdown = memo(function Markdown({
               originalRaw={originalRaw}
               sourceOffset={start}
               renderDiagrams={renderDiagrams}
-              workspaceRoot={workspaceRoot}
-              baseDir={baseDir}
             />
           );
         })}

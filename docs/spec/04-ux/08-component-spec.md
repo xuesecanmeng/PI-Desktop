@@ -2039,9 +2039,11 @@ Single message render — either user (plaintext) or assistant (markdown streami
   and copying that selection keeps the URL, even though the link is a button
   and chrome buttons are otherwise unselectable.
 - Assistant: transparent surface, left-aligned, markdown rendered at full
-  content width. File paths in that markdown are previewable: inline code,
-  markdown links and recognized bare path tokens complete and open like a chip,
-  following the same file/folder destination preference. Explicit local paths
+  content width. Local file references are interactive only when written as
+  explicit Markdown links, including reference-style links and code-formatted
+  labels. Bare filenames and paths remain text; inline-code paths remain code
+  without file buttons, even when the file exists. Explicit links complete and
+  open like a chip, following the same file/folder destination preference. Explicit local paths
   may address existing files or directories beyond project roots; unresolved
   references report failure without opening a different file. Local markdown
   images, including external local images, render through the bounded data-URL
@@ -2296,6 +2298,15 @@ Renderer: `apps/desktop/src/components/Markdown.tsx` + `apps/desktop/src/lib/shi
   across the whole message, and footnotes also number, reuse and back-link
   across it, so the message renders as one parse context and gives up per-block
   memoization for as long as it streams.
+- **Local link fidelity**: native Windows drive, dot-relative and UNC destinations
+  retain separators before Markdown punctuation during token-to-AST compilation,
+  including mixed separators, hidden directories and underscore-prefixed names.
+  Angle-wrapped and
+  reference-style destinations behave the same way. Already Markdown-escaped or
+  URI-encoded destinations retain their existing meaning; character references
+  still decode normally. Source text, code blocks, labels, titles, and source
+  positions are not rewritten. Standard Markdown delimiter rules still apply.
+  Opening remains authoritative in Main; rendering performs no file lookup.
 - **Bounded large content**: transcript linkification uses one shared per-tree
   budget of 128 Ki UTF-16 code units, at most 512 file candidates and 256
   generated links; one file candidate is at most 512 code units, while URLs

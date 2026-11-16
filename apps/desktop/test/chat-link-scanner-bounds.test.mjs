@@ -48,7 +48,7 @@ test("Markdown text nodes in one tree share scan work while later trees get fres
       type: "paragraph",
       children: [
         { type: "text", value: source },
-        { type: "text", value: " safe.ts" },
+        { type: "text", value: " https://example.test/safe" },
       ],
     }],
   };
@@ -57,7 +57,7 @@ test("Markdown text nodes in one tree share scan work while later trees get fres
 
   const nextTree = {
     type: "root",
-    children: [{ type: "paragraph", children: [{ type: "text", value: "safe.ts" }] }],
+    children: [{ type: "paragraph", children: [{ type: "text", value: "https://example.test/safe" }] }],
   };
   linkifyMdastTree(nextTree, ROOT);
   assert.equal(nextTree.children[0].children[0].type, "link");

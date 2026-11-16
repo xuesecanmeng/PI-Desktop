@@ -307,6 +307,9 @@ importers:
       mermaid:
         specifier: ^11.16.1
         version: 11.16.1
+      micromark-util-decode-string:
+        specifier: ^2.0.1
+        version: 2.0.1
       pinyin-pro:
         specifier: 3.29.1
         version: 3.29.1

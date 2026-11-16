@@ -1,5 +1,10 @@
 # Unreleased changes
 
+- Assistant file links now require explicit Markdown link syntax. Plain file
+  mentions and code-formatted paths stay literal instead of becoming misleading
+  links. Native Windows link destinations preserve separators before hidden
+  directory names and punctuation, including reference-style links.
+
 - Allow explicit agent `Read` calls for `.env` and `.env.*` files. Their
   contents may include credentials and become part of the model context.
 
