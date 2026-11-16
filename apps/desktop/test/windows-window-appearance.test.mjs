@@ -5,6 +5,7 @@ import { stripTypeScriptTypes } from "node:module";
 import test from "node:test";
 import vm from "node:vm";
 import * as corners from "../electron/main/window-native-corners.ts";
+import { installWindowsNativeSnap } from "../electron/main/window-native-snap.ts";
 import * as background from "../electron/main/window-background.ts";
 
 const source = await readFile(new URL("../electron/main/bootstrap/window.ts", import.meta.url), "utf8");
@@ -41,7 +42,7 @@ async function createMainWindow(systemVersion) {
   }
   const windowState = { host: { call: async (...args) => { hostCalls.push(args); } } };
   await vm.runInNewContext(stripTypeScriptTypes(`(async () => { ${creation} })()`), {
-    ...corners, ...background,
+    ...corners, ...background, installWindowsNativeSnap,
     windowState, BrowserWindow, screen,
     process: { platform: "win32", getSystemVersion: () => systemVersion },
     restoredBounds: null, initialMinWidth: 800, initialMinHeight: 560,
@@ -57,6 +58,7 @@ async function createMainWindow(systemVersion) {
 test("Windows 10 startup and theme/restore journey never clip the native thick frame", async () => {
   const fixture = await createMainWindow("10.0.19045");
   const { window } = fixture;
+  assert.equal(fixture.hostCalls[0][0], "window.enableNativeSnap");
   assert.equal(window.options.thickFrame, true);
   assert.equal(window.options.transparent, false);
   assert.equal(window.options.resizable, true);
@@ -73,7 +75,11 @@ test("Windows 10 startup and theme/restore journey never clip the native thick f
     }
     fixture.screen.emit("display-metrics-changed");
     assert.deepEqual(fixture.mutations, []);
-    assert.deepEqual(fixture.hostCalls, [], "Windows 10 must not invoke the Windows 11 DWM API");
+    assert.equal(
+      fixture.hostCalls.some(([method]) => method === "window.setNativeCornerPreference"),
+      false,
+      "Windows 10 must not invoke the Windows 11 DWM corner API",
+    );
   }
   window.destroyed = true;
   window.emit("closed");
@@ -82,6 +88,8 @@ test("Windows 10 startup and theme/restore journey never clip the native thick f
 
 test("Windows 11 startup and theme changes still use the DWM controller", async () => {
   const fixture = await createMainWindow("10.0.22000");
+  assert.equal(fixture.window.options.thickFrame, true);
+  assert.equal(fixture.hostCalls[0][0], "window.enableNativeSnap");
   assert.equal(fixture.hostCalls.at(-1)[1].preference, "round");
   assert.equal(await corners.applyWindowCornerRadius(fixture.window, 0), 0);
   assert.equal(fixture.hostCalls.at(-1)[1].preference, "square");

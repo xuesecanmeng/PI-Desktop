@@ -809,8 +809,16 @@ async function main() {
       const first = randomUUID();
       const firstAnswer = randomUUID();
       const laterAnswer = randomUUID();
-      await append(user(first, "first prompt", first, 1, 1));
-      await append(assistant(firstAnswer, "first answer"));
+      const firstPrompt = user(first, "first prompt", first, 1, 1);
+      const firstResponse = assistant(firstAnswer, "first answer");
+      await append(firstPrompt);
+      await append(firstResponse);
+      const unbranched = await host.call("session.saveActiveRevision", { sessionId });
+      // Regeneration archives the original through this RPC before stamping a
+      // live variant; pager metadata alone does not establish a revision family.
+      const seeded = await host.call("session.saveRevision", {
+        sessionId, rootUserId: first, messages: [firstPrompt, firstResponse], makeActive: true,
+      });
       const archived = await host.call("session.saveActiveRevision", { sessionId });
       await append(assistant(laterAnswer, "a later answer on the same branch"));
       const refreshed = await host.call("session.saveActiveRevision", { sessionId });
@@ -855,6 +863,8 @@ async function main() {
       });
 
       const checks = {
+        "an unbranched session is not archived": unbranched.saved === null,
+        "the revision RPC establishes the original branch": seeded.revision?.revisionIndex === 1,
         "archives the live branch as revision 1": archived.saved?.activeRevision === 1,
         "a second archive refreshes instead of minting": refreshed.saved?.archived === false,
         "still one variant after the refresh": refreshed.saved?.revisionCount === 1,

@@ -1,5 +1,20 @@
 # 07. UI Design System
 
+## Windows native snapping on private develop
+
+The main window retains private develop's `frame: false` / `thickFrame: true`
+configuration for native fullscreen and maximized restore. Host reapplies the
+fixed shell snap/caption styles and Windows 11 border hint. Keyboard and
+physical titlebar-drag snapping remain OS-owned. Unlike upstream's
+`thickFrame: false` fixture, this branch does not promise inset-free pixels;
+native frame geometry follows the existing thick-frame policy below.
+Focus and blur reapply the native border hint without moving, sizing or
+activating the window; fullscreen keeps its existing exclusion.
+Existing minimum sizes, corner preferences, fullscreen and work-area maximize
+correction remain in effect. Hover Snap Layouts on the custom maximize button
+is not provided by this style repair. See
+[native snapping ADR](../../adr/windows-native-snap-without-frame-insets.md).
+
 ## 1. Goals
 
 1. Provide a **single source of truth** for visual tokens, component foundations, and layout metrics across PI-Desktop

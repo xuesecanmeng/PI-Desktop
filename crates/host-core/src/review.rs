@@ -759,7 +759,7 @@ mod tests {
             "fixture before\n"
         );
         discard_change(pending);
-        let sensitive = outside.path().join(".env");
+        let sensitive = outside.path().join(".env.private.key");
         fs::write(&sensitive, "NON_SECRET_TEST_FIXTURE=1\n").unwrap();
         assert!(prepare_change(
             data.path(),
@@ -779,6 +779,47 @@ mod tests {
                 .count(),
             0
         );
+    }
+
+    #[test]
+    fn approved_environment_file_edits_keep_ordinary_review_capture() {
+        let data = tempdir().unwrap();
+        let workspace = tempdir().unwrap();
+        let outside = tempdir().unwrap();
+        for name in [".env", ".env.test"] {
+            let target = outside.path().join(name);
+            fs::write(&target, "NON_SECRET_TEST_FIXTURE=1\n").unwrap();
+            let args = json!({"path": target.to_string_lossy()});
+            assert!(prepare_change(
+                data.path(),
+                "s",
+                name,
+                Some(workspace.path()),
+                &ContainedRoots::new(),
+                "Write",
+                &args,
+                false,
+            )
+            .unwrap()
+            .is_none());
+            let pending = prepare_change(
+                data.path(),
+                "s",
+                name,
+                Some(workspace.path()),
+                &ContainedRoots::new(),
+                "Write",
+                &args,
+                true,
+            )
+            .unwrap()
+            .unwrap();
+            assert_eq!(
+                fs::read_to_string(&pending.before_path).unwrap(),
+                "NON_SECRET_TEST_FIXTURE=1\n"
+            );
+            discard_change(pending);
+        }
     }
 
     #[test]

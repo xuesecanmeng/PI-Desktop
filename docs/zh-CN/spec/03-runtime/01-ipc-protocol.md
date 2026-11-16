@@ -1480,6 +1480,7 @@ Chrome 和代理 CDP 位于随应用打包的 `pi.browser` 插件中，通过 `p
   匹配结果包含 `root`（`workspace` / `scratch` / `attachments` / `external`）、`relativePath`、
   `absolutePath`、`matchedBy` 和工作区匹配的 `projectRoot`。外部命中使用空 `relativePath`；
   `sessionId` 选择会话暂存目录，隔离会话优先将父 checkout 路径重映射到 worktree 对应文件或目录。
+  Windows 上的 `/c:/dir/file.md` 在匹配前规范为 `C:\dir\file.md`；POSIX 主机保留该真实路径写法。
   精确本地路径先匹配自身，附件哈希直接匹配附件库；简写依次搜索整个项目组（主文件夹优先，
   其余按组顺序）、会话暂存目录、附件库。同一根内精确路径优先；简写的完整后缀必须唯一匹配
   安全文件，不降级为更短后缀，歧义返回 `match: null`；索引候选的真实路径须留在对应根内。

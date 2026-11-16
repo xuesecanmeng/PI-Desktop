@@ -40,6 +40,7 @@ import { readWindowState, writeWindowState } from "../window-preferences";
 import { suppressLinuxFramelessSystemMenu } from "../frameless-system-menu";
 import { isWindowFullScreen } from "../window-fullscreen";
 import { installWindowsCornerController } from "../window-native-corners";
+import { installWindowsNativeSnap } from "../window-native-snap";
 import {
   applyMainWindowBackground,
   macosWindowSurfaceOptions,
@@ -268,6 +269,7 @@ export async function createWindow({
   });
   const window = windowState.mainWindow;
   if (process.platform === "win32") {
+    await installWindowsNativeSnap(window, () => windowState.host, logger);
     await installWindowsCornerController(
       window,
       process.getSystemVersion(),

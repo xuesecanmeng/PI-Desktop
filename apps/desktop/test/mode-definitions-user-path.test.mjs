@@ -166,7 +166,7 @@ async function waitFor(predicate, message) {
 }
 const text = () => document.body.innerText;
 function button(label) {
-  return [...document.querySelectorAll("button")].find((candidate) => candidate.textContent.trim() === label);
+  return [...document.querySelectorAll("button")].find((candidate) => (candidate.getAttribute("aria-label") ?? candidate.textContent).trim() === label);
 }
 function typeInto(element, value) {
   const proto = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -337,6 +337,8 @@ app.setPath("userData", path.join(__dirname, "profile"));
 app.whenReady().then(async () => {
   const win = new BrowserWindow({ show: false, width: 1000, height: 800,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
+  // Keep Windows frame-synchronized interactions running without taking focus.
+  if (process.platform === "win32") win.showInactive();
   win.webContents.on("console-message", (event) => console.error(event.message));
   try {
     await win.loadFile(path.join(__dirname, "index.html"));

@@ -3,6 +3,7 @@ import { MAX_WINDOW_CORNER_RADIUS } from "@pi-desktop/plugin-sdk";
 import type { HostProcess } from "./host-process";
 import type { Logger } from "./logger";
 import { isWindowFullScreen } from "./window-fullscreen.ts";
+import { nativeWindowHandle } from "./window-native-handle.ts";
 
 /** Matches the renderer's global `--radius-md` token (12px). */
 export const DEFAULT_WINDOW_CORNER_RADIUS = 12;
@@ -34,19 +35,6 @@ export function usesWindows11NativeCorners(
   const build = Number(parts[2]);
   return Number.isInteger(major) && Number.isInteger(minor) && Number.isInteger(build) &&
     (major > 10 || (major === 10 && minor === 0 && build >= 22000));
-}
-
-function nativeHandleAsDecimal(window: BrowserWindow): string {
-  const bytes = window.getNativeWindowHandle();
-  if (bytes.length === 0) throw new Error("native window handle is unavailable");
-  let handle = 0n;
-  for (let index = bytes.length - 1; index >= 0; index -= 1) {
-    const byte = bytes[index];
-    if (byte === undefined) throw new Error("native window handle is invalid");
-    handle = (handle << 8n) | BigInt(byte);
-  }
-  if (handle === 0n) throw new Error("native window handle is invalid");
-  return handle.toString(10);
 }
 
 /** Keep Windows 10's native rectangle; only Windows 11 can round a thick frame. */
@@ -87,7 +75,7 @@ export async function installWindows11CornerController(
   windowScreen: CornerScreen,
   logger: WindowLogger,
 ): Promise<NativeCornerController> {
-  const nativeHandle = nativeHandleAsDecimal(window);
+  const nativeHandle = nativeWindowHandle(window);
   let radius = normalizeWindowCornerRadius(initialRadius);
   let generation = 0;
   let disposed = false;
