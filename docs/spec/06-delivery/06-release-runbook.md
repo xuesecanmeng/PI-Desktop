@@ -45,6 +45,9 @@ when macOS `iconutil` is available, without overwriting the canonical source.
 
 ### Local Windows develop packages
 
+For a bounded agent workflow and exception-only environment guidance, use the
+[project packaging skill](../../../.agents/skills/develop-windows-packaging/SKILL.md).
+
 For the local `develop` packaging policy in `AGENTS.md`, complete the normal
 workspace dependency, release-host, runtime-bundle, and desktop builds, then
 run this private installer-only command from the repository root:
@@ -73,6 +76,10 @@ From a request worktree, use
 `node scripts/build-develop-windows.mjs <persistent-release-root>` to share the
 primary checkout's output sequence. This step requires the normal builds above;
 it does not install dependencies or rebuild source assets.
+
+After verification, remove request-owned unpacked/update/debug intermediates
+when cleanup is requested. Retain version directories, installers,
+`build-info.json`, and verification evidence already delivered to the user.
 
 The generic `dist:win` script builds all three Windows formats. Reserve it
 for explicit requests that include ZIP and portable EXE.
