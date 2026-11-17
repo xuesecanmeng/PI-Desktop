@@ -1,6 +1,6 @@
 ---
 name: develop-windows-packaging
-description: Use when building or rebuilding a local PI-Desktop develop Windows installer, or resuming a failed local package. Reuse existing build commands, perform one bounded verification pass, and clean only request-owned temporary artifacts.
+description: Automatically use for requests to package PI-Desktop's develop branch, generic installer/repackage requests when develop is the active target or current branch, and resuming that packaging task. No explicit skill invocation or Windows/NSIS wording is required. Explicit other branches, platforms, or public releases take precedence.
 ---
 
 # Develop Windows Packaging
@@ -8,6 +8,16 @@ description: Use when building or rebuilding a local PI-Desktop develop Windows 
 Deliver a local Windows installer through the shortest verified path. This
 skill does not authorize publishing, installation, signing credentials, or
 additional source changes. Apply the repository's commit authorization rules.
+
+## Automatic selection
+
+Resolve the target from the latest explicit user request, then the active
+packaging task, then the current checkout. An explicit different branch,
+non-Windows platform, or public release request overrides a develop checkout;
+use the matching workflow instead. Selection remains model-driven, not a Git
+hook. Only actual installer-packaging requests enter this workflow; skill
+editing, packaging discussions, ordinary builds, and cleanup-only requests do
+not start packaging.
 
 ## Sources of truth
 
