@@ -2,61 +2,38 @@
 
 - Status: Accepted (amended by D355 / ADR 0193, including its post-compaction amendment)
 - Date: 2026-09-08
-- Deciders: PI-Desktop renderer and UX maintainers
-- Amends: D103, D184, D244, ADR 0047, ADR 0103
-- Related: D347, D355, E2E-060d, US-UI-61
+- Related: D103, D184, D244, D297, D347, D355, ADR 0047, ADR 0103, E2E-060d, US-UI-61
 
 ## Context
 
-The compact context inspector (ADR 0047, ADR 0103) hung under the newest
-assistant turn. After the transcript scrolled, a routine remaining-capacity
-check required hunting for that row. Collaborators agreed to move the single
-entry next to the model picker instead of keeping two copies of the same
-numbers.
+The compact context inspector (ADR 0047, ADR 0103) hung under the newest assistant turn,
+so checking remaining capacity meant finding that row again after the transcript
+scrolled.
 
 ## Decision
 
-1. Render one context inspector in the composer right toolbar, immediately
-   left of the combined model × reasoning chip. Hide it until the active
-   session has usage.
-2. Keep the data contract, as amended by D355: remaining capacity,
-   used/window counts, turn total, and exact provider
-   input/output/cache/reasoning/hit-rate describe the newest usage-bearing
-   assistant message (the last model request). Completed-turn speed and the
-   aggregate tool summary still describe that visual turn. A later streaming
-   turn without totals does not steal that turn's tools or throughput.
-   Delegate rows' usage does not drive the ring. Compaction marks still
-   split overflow-retry turns so the inspector does not sum the failed
-   attempt with the retry.
-3. Keep the click/keyboard trigger, remaining-capacity ring, viewport-aware
-   body portal, outside-click dismissal, and Escape behavior. The trigger
-   shows the ring and percentage only; the redundant `Context` label is
-   omitted because the accessible name already states remaining capacity.
-4. Keep the compact summary contents. The heading is remaining tokens plus
-   percentage. Rows below use one muted-label / tabular-value rhythm,
-   separated by spacing. The popover keeps its floating-layer edge and does
-   not draw inner section rules (D297).
-5. Assistant meta under a completed turn keeps the optional model badge and
-   the usage-less throughput fallback. It no longer hosts the inspector.
-6. Renderer only: no protocol, storage, runtime accounting, or model
-   metadata changes in the original move. ADR 0193's post-compaction amendment
-   subsequently adds optional checkpoint occupancy metadata for the ring;
-   provider accounting remains unchanged.
+One inspector renders immediately left of the model × reasoning chip in the
+composer toolbar, hidden until the active session has parent usage. Its ring and
+heading follow the used/remaining display preference. The trigger omits the
+redundant `Context` label, opens by click or keyboard, and controls a
+viewport-aware body portal that dismisses on outside click or Escape. The
+compact popover has a floating-layer edge and no inner section rules (D297).
+
+D355 gives the inspector last-request token figures and visual-turn speed and
+tool totals. A later stream without usage or a delegate's usage cannot take over
+the ring; compaction splits overflow retries rather than summing both attempts.
+The original move changed only the renderer. The [post-compaction amendment](0193-last-request-context-occupancy.md#post-compaction-amendment-2026-10-23)
+allows checkpoint metadata to update capacity without changing provider usage.
+Assistant meta keeps its optional model badge and usage-less throughput fallback,
+but no longer hosts the inspector.
 
 ## Consequences
 
-- Remaining capacity stays reachable while composing, even after the
-  transcript has scrolled.
-- Historical turns no longer expose a per-row inspector; the composer chip
-  is the single authority for the latest usage snapshot.
-- The panel still opens above the dock when space allows, because placement
-  already prefers the side with room and clamps to the viewport.
+- Remaining capacity stays reachable while composing, while historical turns lose their
+  per-row inspector.
+- Only one surface shows the numbers, so the authoritative copy is no longer ambiguous.
 
-## Rejected alternatives
+## Alternatives
 
-- **Keep the message-row inspector and add a second composer entry:** two
-  surfaces would show the same numbers and leave users unsure which is
-  authoritative.
-- **Inner hairlines between popover sections:** rejected by D297; floating
-  layers keep an outer edge, not internal rules. The doubled heading rule
-  is fixed by dropping the extra heading caption, not by adding borders.
+- Keep the row inspector and add a composer entry: two surfaces with the same numbers.
+- Inner hairlines between popover sections: D297 keeps an outer edge on floating layers.

@@ -25,7 +25,7 @@ const execFileAsync = promisify(execFile);
 const { appDir } = assertDesktopBuild(root);
 const { electronBinary } = resolveElectronBinary(root);
 const binary = resolveHostBinary();
-const temp = await mkdtemp(join(tmpdir(), "pi-window-controls-"));
+const temp = await mkdtemp(join(process.env.PI_SCRATCH_DIR || tmpdir(), "pi-window-controls-"));
 const port = Number(process.env.PI_DESKTOP_CHROME_CDP_PORT || 9347);
 const pending = new Map();
 let sequence = 0;
@@ -187,6 +187,12 @@ async function checkNativeWindowResizes(edges) {
   for (const edge of edges) {
     await evaluate(`window.piDesktop.invoke('pi-desktop/menu/nativeAction', { action: 'restoreMainWindow' })`);
     await waitFor(() => evaluate(`document.hasFocus()`), `${edge} drag window focused`);
+    // The app caps the nominal minimum to the work area, and the width to a
+    // native half tile. In this unzoomed profile screen sizes are in DIP.
+    const minimum = edge.endsWith("-min") ? await evaluate(`({
+      width: Math.min(800, Math.floor(screen.availWidth / 2)),
+      height: Math.min(560, screen.availHeight),
+    })`) : null;
     const { stdout } = await execFileAsync("pwsh.exe", [
       "-NoLogo", "-NoProfile", "-File",
       fileURLToPath(new URL("./e2e/drag-window-edge.ps1", import.meta.url)),
@@ -215,9 +221,11 @@ async function checkNativeWindowResizes(edges) {
       assert.ok(Math.abs(bounds.afterX + bounds.afterWidth - bounds.beforeX - bounds.beforeWidth) <= 2, `corner right anchor: ${stdout}`);
       assert.equal(bounds.afterY, bounds.beforeY);
     } else if (edge === "left-min") {
-      assert.ok(bounds.afterVisibleWidth >= 800 && bounds.afterVisibleWidth <= 802, `minimum visible width: ${stdout}`);
+      assert.ok(bounds.afterVisibleWidth >= minimum.width && bounds.afterVisibleWidth <= minimum.width + 2,
+        `minimum visible width (expected ${minimum.width} DIP): ${stdout}`);
     } else {
-      assert.ok(bounds.afterVisibleHeight >= 560 && bounds.afterVisibleHeight <= 562, `minimum visible height: ${stdout}`);
+      assert.ok(bounds.afterVisibleHeight >= minimum.height && bounds.afterVisibleHeight <= minimum.height + 2,
+        `minimum visible height (expected ${minimum.height} DIP): ${stdout}`);
     }
     console.log(`PASS native ${edge} drag: ${stdout.trim()}`);
   }
@@ -243,15 +251,17 @@ try {
   await writeFile(join(radiusPluginPath, "theme.css"), ":root[data-theme=\"dark\"] { --ds-bg-primary: #181818; }\n");
   // Both Host Core's global capabilities and Electron discovery are disposable.
   const home = join(temp, "home");
-  const appData = join(home, "AppData", "Roaming");
-  const localAppData = join(home, "AppData", "Local");
-  const configHome = join(home, ".config");
-  const agentsDir = join(home, ".agents");
-  await Promise.all([home, appData, localAppData, configHome, agentsDir]
-    .map(path => mkdir(path, { recursive: true })));
-  const isolatedEnv = { HOME: home, USERPROFILE: home,
-    APPDATA: appData, LOCALAPPDATA: localAppData, XDG_CONFIG_HOME: configHome,
-    XDG_DATA_HOME: join(home, ".local", "share"), PI_DESKTOP_AGENTS_DIR: agentsDir };
+  const isolatedEnv = {
+    HOME: home,
+    USERPROFILE: home,
+    APPDATA: join(home, "AppData", "Roaming"),
+    LOCALAPPDATA: join(home, "AppData", "Local"),
+    XDG_CONFIG_HOME: join(home, ".config"),
+    XDG_DATA_HOME: join(home, ".local", "share"),
+    PI_CODING_AGENT_DIR: join(home, ".pi", "agent"),
+    PI_DESKTOP_AGENTS_DIR: join(home, ".agents"),
+  };
+  await Promise.all([...new Set(Object.values(isolatedEnv))].map(path => mkdir(path, { recursive: true })));
   const host = new Host(binary, join(temp, "data"), { env: isolatedEnv });
   let sessionId;
   try {
@@ -296,7 +306,7 @@ try {
   await waitFor(() => evaluate(`document.querySelector('.app-work-panel-toggle')?.disabled === false`), "active session");
   await settle();
   await checkControls("panel closed");
-    await checkWindowsRoundedCorners("normal window corner behavior");
+  await checkWindowsRoundedCorners("normal window corner behavior");
   await checkNativeWindowResizes(["left-min", "bottom-min"]);
   await click(".app-work-panel-toggle");
   await waitFor(() => evaluate(`!!document.querySelector('.work-panel')`), "panel opened");
@@ -325,7 +335,7 @@ try {
   await click(".work-panel-maximize");
   await checkControls("panel restored");
   await evaluate(`window.piDesktop.invoke('pi-desktop/menu/nativeAction', {action:'toggleFullScreen'})`);
-  await waitFor(() => evaluate(`window.piDesktop.invoke('pi-desktop/menu/nativeAction', {action:'restoreMainWindow'}).then(s => s.ok && s.data.fullScreen)`), "native fullscreen");
+  await waitFor(() => evaluate(`window.piDesktop.invoke('pi-desktop/window/control', {action:'getState'}).then(s => s.ok && s.data.fullScreen)`), "native fullscreen");
   await settle();
   await checkControls("native fullscreen with panel open");
   if (process.platform === "win32") {
@@ -337,8 +347,17 @@ try {
     assert.equal(JSON.parse(stdout.trim()).appCoversTaskbar, true, `fullscreen covers the taskbar: ${stdout.trim()}`);
     console.log("PASS fullscreen covers the taskbar");
   }
+  await evaluate(`(() => {
+    window.__PI_WINDOW_E2E_LEFT_FULLSCREEN__ = false;
+    const off = window.piDesktop.on('pi-desktop/window/event/fullscreen', payload => {
+      if (payload.fullScreen) return;
+      window.__PI_WINDOW_E2E_LEFT_FULLSCREEN__ = true;
+      off();
+    });
+  })()`);
   await evaluate(`window.piDesktop.invoke('pi-desktop/menu/nativeAction', {action:'toggleFullScreen'})`);
-  await waitFor(() => evaluate(`window.piDesktop.invoke('pi-desktop/menu/nativeAction', {action:'restoreMainWindow'}).then(s => s.ok && !s.data.fullScreen)`), "leave native fullscreen");
+  await waitFor(() => evaluate(`window.__PI_WINDOW_E2E_LEFT_FULLSCREEN__ === true`), "native leave-full-screen event");
+  await waitFor(() => evaluate(`window.piDesktop.invoke('pi-desktop/window/control', {action:'getState'}).then(s => s.ok && !s.data.fullScreen)`), "leave native fullscreen");
   await settle();
   if (process.platform !== "darwin") {
     await click(".window-control-btn:nth-child(2)");
@@ -368,6 +387,28 @@ try {
     }
     await click(".window-control-btn:nth-child(2)");
     await waitFor(() => evaluate(`window.piDesktop.invoke('pi-desktop/window/control', {action:'getState'}).then(s => s.ok && !s.data.maximized)`), "native window restored");
+  } else {
+    await evaluate(`window.piDesktop.invoke('pi-desktop/window/control', {action:'toggleMaximize'})`);
+    await waitFor(() => evaluate(`document.documentElement.dataset.windowMaximized === 'true'`), "macOS maximized caption lock");
+    await settle();
+    const point = await evaluate(`(() => {
+      for (let y = 8; y < 46; y += 8) for (let x = 180; x < innerWidth - 40; x += 32) {
+        const el = document.elementFromPoint(x, y);
+        if (!el) continue;
+        const style = getComputedStyle(el);
+        if (style.getPropertyValue('--window-drag-region').trim() !== 'drag') continue;
+        if (style.getPropertyValue('-webkit-app-region').trim() !== 'no-drag') throw new Error('Maximized caption is still natively draggable');
+        return { x, y };
+      }
+      throw new Error('No visible caption region');
+    })()`);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+    for (const clickCount of [1, 2]) for (const type of ["mousePressed", "mouseReleased"]) {
+      await send("Input.dispatchMouseEvent", { type, ...point, button: "left", clickCount });
+    }
+    await waitFor(() => evaluate(`window.piDesktop.invoke('pi-desktop/window/control', {action:'getState'}).then(s => s.ok && !s.data.maximized)`), "macOS caption double-click restore");
+    await waitFor(() => evaluate(`document.documentElement.dataset.windowMaximized === 'false'`), "macOS normal caption unlock");
+    console.log("PASS macOS maximized caption cannot drag and double-click restores through real IPC");
   }
   await click(".app-work-panel-toggle");
   await waitFor(() => evaluate(`!document.querySelector('.work-panel')`), "panel closed again");

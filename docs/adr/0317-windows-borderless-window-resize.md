@@ -2,30 +2,26 @@
 
 - Status: Accepted
 - Date: 2026-09-29
-- Deciders: PI-Desktop maintainers
-- Related: D635, D637, E2E-167, ADR 0025, ADR 0248
+- Related: D635, D637, E2E-167, ADR 0025, ADR 0248, ADR 0325
 
 ## Context
 
 Electron 43 paints a visible region on the left, bottom, and right of a
-frameless, resizable Windows window with the default thick frame. The renderer
-cannot paint into that native area. Disabling `WS_THICKFRAME` removes the rim
-and window animations. Although Electron's public option description warns of
-losing edge dragging, the pinned Electron 43.6 frameless hit test still handles
-native edge and corner resizing. The application requires its existing minimum
-size, settled bounds persistence, and separate work-panel resize ownership to
-remain intact.
+frameless resizable Windows window with the default thick frame, and the renderer
+cannot paint into it. Disabling `WS_THICKFRAME` removes the rim and the window
+animations, and although the public option description warns about losing edge
+dragging, the pinned Electron 43.6 frameless hit test still resizes on native
+edges and corners.
 
 ## Decision
 
-On all supported Windows versions, create an opaque main window
-(`transparent: false`) and retain `thickFrame: true` for native fullscreen and
-maximized restore. Retain Electron's
-native frameless edge/corner hit testing and the current minimum-size contract;
-the renderer adds no resize handles or geometry IPC. Qualify this against the
-pinned Electron version with real native edge/corner drags and minimum-size
-checks, since the public option description is more restrictive than the
-observed implementation.
+On all supported Windows versions, create a frameless, opaque main window
+(`frame: false`, `transparent: false`) with `thickFrame: true` for native
+fullscreen and maximized restore. Electron retains native edge and corner hit
+testing; the renderer adds no resize handles or geometry IPC. The nominal
+minimum is 800×560 DIP. Cap the height to the current work area and the width
+to a native half-screen tile so a narrow or scaled display can still snap the
+window. Do not change the native minimum while maximized or fullscreen.
 
 macOS and Linux keep native edge resizing. Work-panel width remains a separate
 renderer-owned interaction; the window resize changes only application bounds.
@@ -56,18 +52,16 @@ hit behavior to Windows. On all supported Windows versions, alpha theme
 backgrounds are flattened over the resolved built-in background; they do not
 make the main window transparent.
 
-### Proposed rendering amendment
-
-ADR 0325 proposes the DWM path for Windows 11 and later while keeping the
-native rectangle for older Windows builds. It keeps this ADR's native
-resize and minimum-size contracts. The candidate remains unqualified until
-Windows pixel, corner-hit, DPI, and resize checks in E2E-167 pass; source-level
-or mocked checks alone do not qualify it.
+The [native snap controller](windows-native-snap-without-frame-insets.md)
+restores the required HWND styles and requests suppression of the Windows 11
+DWM outline. Keeping Electron's thick frame does not guarantee inset-free
+client geometry. Qualify the actual window with native edge/corner drags,
+minimum-size checks, and E2E-167; source checks do not qualify pixels or DPI.
 
 ## Alternatives
 
-- Keep the thick frame: may leave the visible rim; accepted on all supported
-  Windows versions to preserve native fullscreen and maximized restore.
+- Disable the thick frame: may remove the rim, but loses the authoritative
+  native fullscreen state and maximized restore path on the pinned runtime.
 - Make the window transparent: changes the opaque background and theme
   contract without removing the need to qualify native resizing.
 - Use only renderer CSS rounding: leaves the opaque native background visible
@@ -80,12 +74,11 @@ or mocked checks alone do not qualify it.
 
 - All supported Windows versions prioritize native fullscreen and maximized
   restore over rim removal; native rim, shadow, and animations may return.
-- Native edge resizing and minimum size remain owned by Electron on every
-  platform; there is no parallel renderer/Main resize path.
-- Windows native shadow, minimize/maximize animation, and snap behavior require
-  native qualification with the retained `WS_THICKFRAME` before landing; the
-  application must not claim parity without that check.
-- The native shadow remains OS-owned and is not theme-configurable here. An external CSS
+- Electron continues to enforce native edge resizing and the minimum size;
+  there is no parallel renderer/Main resize path.
+- Requalify the actual window's snap geometry, shadow, and animations on
+  Windows. Inset-free fixture results are not evidence for this configuration.
+- The native shadow remains OS-owned and is not theme-configurable. A CSS
   shadow would need transparent window margin or a companion surface, changing
   window geometry and lifecycle; this decision does not add a shadow setting.
 - Windows builds before 22000 use system square corners without application

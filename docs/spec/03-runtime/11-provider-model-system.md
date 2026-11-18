@@ -491,14 +491,12 @@ is the endpoint that vendor actually publishes:
 
 - ChatGPT Plus/Pro (`openai-codex`): `GET {base}/codex/models?client_version=…`,
   with the account id taken from the access token. The endpoint requires
-  `client_version` and hides models whose minimum Codex client is newer.
-  `CODEX_MODELS_CLIENT_VERSION` is fixed to the discovery compatibility sentinel
-  `9.9.9`, not the installed Codex version, so an old CLI release pin does not
-  hide newly published account models. This changes only the model-list query;
-  account authentication and inference transport remain unchanged. A
-  `{ data: [...] }` payload is not accepted. Newly published ids such as
-  `gpt-6.2-sol` and `gpt-6.2-astra` are selectable without a client update when
-  that response includes them.
+  `client_version` and hides models whose minimum Codex client is newer. GPT-6.2
+  Sol and Astra require at least `0.166.0` (#2411). The private develop line uses
+  the `CODEX_MODELS_CLIENT_VERSION` discovery sentinel `9.9.9` so a stale CLI pin
+  does not hide models the account can use. Only the model-list query changes;
+  auth and inference transport are unaffected. A `{ data: [...] }` payload is
+  not accepted. Newly published IDs are selectable when the account includes them.
 - GitHub Copilot: `GET {base}/models` with the pinned IDE identity headers and
   `X-GitHub-Api-Version`. Only ids with `model_picker_enabled === true` (and
   not policy-disabled) are kept. An id the pin does not know is added only when

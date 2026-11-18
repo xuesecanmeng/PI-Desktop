@@ -13,11 +13,10 @@ const MAX_ERROR_EXCERPT_CHARS = 300;
 /**
  * Compatibility version sent only to ChatGPT's `GET /codex/models`.
  *
- * The endpoint requires this field and filters models by client version.
- * Use 9.9.9 rather than a stale CLI release pin: verified on 2026-11-18 to
- * include GPT-6.2 Sol and Astra, which 0.159.2 omitted for the same account.
- * This is a discovery compatibility sentinel, not an installed CLI version;
- * it does not change authentication or the model request transport.
+ * The endpoint requires this field and filters by model minimum client version.
+ * GPT-6.2 Sol and Astra require at least 0.166.0 (#2411). Use the verified 9.9.9
+ * discovery sentinel so an old CLI release pin does not hide account models.
+ * This is not an installed CLI version and does not change inference transport.
  */
 export const CODEX_MODELS_CLIENT_VERSION = "9.9.9";
 

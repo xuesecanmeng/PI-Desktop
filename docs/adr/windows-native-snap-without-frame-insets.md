@@ -2,77 +2,55 @@
 
 - Status: Accepted
 - Date: 2026-11-13
-- Related: issue #2330, ADR 0317, ADR 0325, E2E-167
+- Related: ADR 0317, ADR 0325, issue #2330
 
 ## Context
 
-Pinned Electron 43.6.0 removes `WS_THICKFRAME` and `WS_CAPTION` when the main
-window uses `thickFrame: false`, excluding it from native keyboard and titlebar
-drag snapping. Enabling Electron's thick frame restores its left/right/bottom
-client-area insets and would regress the borderless surface fixed by ADR 0317.
+With `thickFrame: false`, the pinned Electron drops `WS_THICKFRAME` and
+`WS_CAPTION`, excluding the window from native keyboard and titlebar-drag
+snapping. The original fix restored these HWND bits without opting into
+Electron's frame insets. The inset-free fixture did not exercise the opaque
+thick-frame main window that ADR 0317 and ADR 0325 now describe.
 
 ## Decision
 
-Private develop integration amendment (2026-11-16): retain Electron's
-`thickFrame: true` to preserve this branch's native fullscreen/maximized
-restore behavior (ADR 0325). Reuse the owner-validated snap/border controller
-without restoring shape clipping. The inset-free layout decision and native
-pixel qualification below describe upstream's `thickFrame: false` fixture,
-not the private develop window.
+Keep the main window opaque with `frame: false` and `thickFrame: true` so
+Electron/Chromium owns fullscreen and maximized restore. Reuse the private
+Main-to-Host RPC `window.enableNativeSnap` to ensure `WS_THICKFRAME | WS_CAPTION`
+is present without changing bounds or unrelated styles. `WS_CAPTION` avoids
+the maximized DWM overshoot observed in the original `WS_THICKFRAME`-only
+fixture. On Windows 11 the RPC requests `DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE`;
+Windows 10's unsupported-attribute `E_INVALIDARG` is tolerated, while other
+native failures remain errors. The RPC does not add a custom window region
+or change the corner policy.
 
-Keep `frame: false` and `thickFrame: false`. Private Main-to-Host RPC
-`window.enableNativeSnap` restores only the HWND's `WS_THICKFRAME | WS_CAPTION`
-bits, preserving other styles and bounds. Electron keeps its inset-free client
-layout. `WS_CAPTION` also prevents the maximized DWM overshoot seen when only
-`WS_THICKFRAME` is restored. Set Windows 11's `DWMWA_BORDER_COLOR` to
-`DWMWA_COLOR_NONE` so DWM cannot paint an outline over the client edges.
-Windows 10's unsupported-attribute `E_INVALIDARG` is handled explicitly; other
-native failures remain errors.
+Host validates the decimal HWND and requested owner PID against Main's
+injected PID and the live HWND owner, sharing validation with the corner RPC.
+The caller cannot supply a style mask. Renderer, preload, plugins, and remote
+clients gain no raw HWND or additional channel.
 
-The RPC accepts a decimal HWND and owner PID, never an arbitrary style mask.
-Host checks the requested PID against Main's injected PID and verifies the live
-HWND owner before mutation. Share this validation with the corner RPC. No raw
-handle or new channel is exposed to renderer, preload, plugins, or remote clients.
-
-Main awaits initial application before showing the window and reapplies after
-show, focus/blur, restore, maximize, unmaximize, and leaving fullscreen. Active fullscreen
-is excluded; closing cancels queued work and subscriptions. Errors are logged
-without preventing startup, and later transitions can retry with the current
-Host. Existing minimum sizes, persistence, resizing, corners, fullscreen
-interlocks, and maximize/work-area correction remain unchanged.
-
-Activation changes also refresh the border hint: DWM requires applications to
-maintain border appearance across activation, and replay exposed a painted rim
-after focus transfer when only show/restore events refreshed it.
+Main awaits the initial application before first show and refreshes on show,
+focus/blur, restore, maximize, unmaximize, and after native fullscreen exit
+settles. It skips active fullscreen, cancels queued work on close, and logs
+failures without blocking startup. Electron still enforces native resize and
+the half-tile minimum width; no key interception or renderer snap path is added.
 
 ## Consequences
 
-`test:e2e:window-snap` exercises the production Main service and compiled Host in
-an isolated profile. It checks keyboard snapping, physical titlebar drag,
-client-edge pixels, native edge resize/minimums, maximize/minimize/restore, and
-fullscreen/restore. Both the client and DWM-visible maximized frame must match
-the work area; invisible resize margins in `GetWindowRect` are not overflow.
+- Requalify keyboard and titlebar-drag snapping, maximized work-area bounds,
+  and edge pixels on the built thick-frame app. The DWM border hint is not a
+  guarantee of inset-free client geometry. Ignore invisible resize margins
+  when measuring the visible frame.
+- The [independent replay](../project/windows-native-snap-replay.md) records
+  the original `thickFrame: false` fixture and its baseline. Its passing pixel
+  and geometry evidence does not qualify the thick-frame app.
+- The custom maximize button still needs separate `HTMAXBUTTON` integration
+  for hover Snap Layouts. Requalify native behavior on Electron upgrades.
 
-`--baseline` omits service installation and must fail the keyboard-snap check.
-`--prepare <directory>` prepares a fixture for an existing Windows runtime and
-is not a passing test. `--legacy-surface` exercises the transparent/shape path
-on the available Windows version, not a real Windows 10 installation.
-`--external-pointer` lets an existing remote-desktop input adapter acknowledge
-`pointer-request.json` through `pointer-response.json` with the same `runId`, `id` and
-`ok: true`. Native geometry/pixel assertions are identical for both input paths;
-the fixture never treats an input acknowledgement alone as success.
+## Alternatives
 
-`--matrix --artifacts <new-directory>` runs the expected failing baseline and
-passing candidate as one acceptance job. The portable `run.ps1` and Windows
-workflow retain revision/hash provenance, results, logs and pixel captures on
-failure as well as success. A baseline startup/input failure cannot qualify
-the reproduction. See [independent replay](../project/windows-native-snap-replay.md).
-
-The renderer's custom maximize button still needs separate `HTMAXBUTTON`
-integration for hover-triggered Snap Layouts. This keyboard/drag fix introduces
-no global key interception or renderer snapping implementation. Requalify native
-layout and pixels on Electron upgrades: separating its layout option from the
-HWND styles is deliberate.
-
-References: [Electron style handling](https://github.com/electron/electron/blob/v43.6.0/shell/browser/native_window_views.cc#L395-L411),
-[DWM border attributes](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute).
+- Keep `thickFrame: false` in the app and restore only the HWND styles: keeps
+  the inset-free layout, but loses the required Electron fullscreen and
+  maximized restore behavior.
+- Intercept keys or implement snapping in the renderer: rejected because the
+  OS owns native snapping.

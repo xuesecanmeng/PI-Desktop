@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Policy-Sync: 2026-10-29.1
+Policy-Sync: 2026-11-18.1
 
 Instructions for Claude Code CLI and Claude Cowork on PI-Desktop.
 
@@ -111,6 +111,24 @@ For local Windows packaging of `develop`, build only the NSIS installer EXE
 (`PI-Desktop-Setup-<version>.exe`) by default. Portable EXE and ZIP targets
 require an explicit user request. Follow the installer-only command in
 `docs/spec/06-delivery/06-release-runbook.md` after the normal build steps.
+
+### Shared install teardown
+
+A worktree that shares the primary checkout's `node_modules` also shares its
+pnpm bin shims. Shims written from inside the worktree record absolute
+worktree paths, so removing the worktree breaks `tsc`, `electron`, `vitest`,
+and `electron-builder` in the primary checkout.
+
+Before `git worktree remove`, verify no shim still references a worktree:
+
+```bash
+grep -h "worktrees/" node_modules/.bin/* apps/*/node_modules/.bin/* \
+  packages/*/node_modules/.bin/* | grep -v "^# cmd-shim-target="
+```
+
+It must print nothing. Rewrite offenders back to the primary checkout path
+and confirm `tsc --version` / `electron --version` run. Never delete the
+worktree first and leave dangling shims behind.
 
 ### Architecture (frozen)
 

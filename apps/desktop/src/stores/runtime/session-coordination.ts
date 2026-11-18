@@ -287,6 +287,7 @@ export function createSessionCoordination({
       settings,
       providers: state.providers,
       recentModels: state.recentModels,
+      discovered: state.providers.flatMap((candidate) => state.providerModels[candidate.id] ?? []),
     });
     const defaultThinkingLevel = inheritedSessionThinkingLevel({
       selection: inherited, providers: state.providers, providerModels: state.providerModels,

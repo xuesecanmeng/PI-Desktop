@@ -481,8 +481,9 @@ configuration alone does not count as usage. Rejected submissions do not replace
 the preference. Sending in an older chat does update the recent usage order. This preference survives renderer reload and app
 restart and is not part of cloud configuration sync.
 
-Inheritance skips deleted, disabled, unauthenticated and image-generation
-bindings. With no usable history it uses a valid legacy app selection, otherwise
+Inheritance skips deleted, disabled, unauthenticated and image-only bindings.
+Dual-capability models remain selectable for chat. With no usable history it
+uses a valid legacy app selection, otherwise
 the first available configured chat binding. Legacy settings and provider default
 fields remain readable for scheduled jobs and older consumers; no database or
 IPC migration is required. Settings has no fixed chat-default picker or service

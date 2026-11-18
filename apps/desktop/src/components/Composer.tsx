@@ -14,7 +14,7 @@ import type {
 } from "@pi-desktop/shared";
 import {
   imageGenerationBindings,
-  isImageGenerationModel,
+  isImageOnlyChatModel,
   normalizeLargePasteThreshold,
 } from "@pi-desktop/shared";
 import { useAppStore } from "../stores/app-store";
@@ -22,7 +22,7 @@ import { latestTurnContextInspector } from "../lib/latest-turn-context";
 import { isActivePlanExecution } from "../lib/plan-mode-state";
 import { headAsk, queuedAskCount } from "../lib/pending-asks";
 import type { QueuedPrompt } from "../lib/queued-prompts";
-import { composerModelDisplayName } from "../lib/composer-models";
+import { composerModelDisplayName, composerModelMetadata } from "../lib/composer-models";
 import { sessionFastModeActive } from "../lib/fast-mode-command";
 import {
   resolveComposerThinkingProvider,
@@ -347,10 +347,14 @@ export function Composer({
     settings,
     providers,
     recentModels,
+    // Discovery metadata decides image-only exclusion, matching the model
+    // menu and canSend below (#2253).
+    discovered: providers.flatMap((candidate) => providerModels[candidate.id] ?? []),
   });
   const provider = providers.find(candidate => candidate.id === selectedModel.providerId);
   const modelId = selectedModel.modelId;
   const selectedModelCatalog = provider ? providerModels[provider.id] : undefined;
+  const selectedModelInfo = composerModelMetadata(selectedModelCatalog, modelId);
   const catalogThinkingProvider = thinkingProviderForModel(
     provider,
     modelId,
@@ -395,7 +399,14 @@ export function Composer({
     : !!provider &&
       provider.enabled &&
       !!modelId &&
-      !isImageGenerationModel(imageGenerationCandidates, provider.id, modelId) &&
+      // Same eligibility session launch enforces: the discovered/catalog row's
+      // output modalities decide, so canSend and launch cannot disagree (#2253).
+      !isImageOnlyChatModel(
+        imageGenerationCandidates,
+        provider.id,
+        modelId,
+        selectedModelInfo,
+      ) &&
       (provider.hasSecret || provider.authKind === "none");
   const enterToSend = settings?.enterToSend ?? true;
   const hasDraftContent = Boolean(value.trim() || activeFileReferences.length);
