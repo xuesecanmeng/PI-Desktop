@@ -20,6 +20,24 @@
   Native Windows click coverage runs on Windows; string/render contracts run
   on every platform. No provider or running user instance is used.
 
+### E2E-PROVIDER-codex-gpt-62-cacheable-prompt
+
+- **Preconditions:** Desktop's production Codex binding and transport, a
+  synthetic account, and controlled provider responses; no real credentials.
+- **Steps:** Send two turns to GPT-6.2 Sol and Astra over SSE. Continue a Sol
+  session over WebSocket with an unchanged prompt, then change the prompt
+  and send another turn. Compare an older model and a custom endpoint.
+- **Expected:** The stable prompt appears once as the first `developer`
+  message, after any leading native tool declarations. The session cache key
+  and history remain unchanged; a hook override is preserved. On WebSocket,
+  an unchanged prefix sends only the delta and a changed prompt sends full
+  input. Requests outside the target route are unchanged.
+- **Specs:** [Provider and model system](../03-runtime/11-provider-model-system.md).
+- **Acceptance:** C (conversation and stream), Quality.
+- **Milestone:** Maintenance.
+- **Status:** Offline wire coverage in `codex-prompt-cache.test.ts`; live
+  cache-read measurements require an authorized ChatGPT account.
+
 ### E2E-USAGE-explicit-zero-cache
 
 - Complete a controlled Pi request with nonzero input/output and explicit zero
@@ -11566,6 +11584,7 @@ must keep splitting are covered by `markdown-blocks.test.mjs`.
 | C / F / Quality — Project folder with chats detaches and deletes safely | E2E-048c |
 | B / F / Security — Provider copy | E2E-PROVIDER-copy-config-without-credentials |
 | C / Quality — Self-hosted endpoint receives the session id | E2E-PROVIDER-custom-endpoint-session-identity |
+| C / Quality — Cacheable GPT-6.2 Codex system prompt | E2E-PROVIDER-codex-gpt-62-cacheable-prompt |
 | B / F / Quality — Selected model order | E2E-MODEL-selected-order-persists |
 | E / F / Quality — MCP server timeout override | E2E-261 |
 | A — App startup | E2E-001, E2E-002, E2E-003, E2E-004, E2E-067, E2E-076, E2E-079, E2E-092, E2E-097, E2E-143, E2E-150, E2E-168, E2E-204 |
