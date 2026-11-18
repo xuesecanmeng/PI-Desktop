@@ -14556,7 +14556,10 @@ PowerShell-launched fixture; activation must not restore the native outline.
   catalog does not publish. OpenAI Codex's `openai-codex` adapter key resolves
   the matching `openai` models.dev record, so `gpt-6-astra` is not shown with
   generic 128,000 / 8,192 / no-reasoning defaults. The authenticated ChatGPT
-  list comes from `GET {base}/codex/models` on the account token, so an id the
+  list comes from `GET {base}/codex/models?client_version=9.9.9` on the account
+  token. A version-gated fixture returns `gpt-6.2-sol` and `gpt-6.2-astra` only
+  for `9.9.9`; both must be listed after sign-in, survive account-list reload,
+  and resolve the Codex wire binding even when absent from the pin. An id the
   pin does not know yet is selectable when that response includes it; pi-ai is
   only the OAuth/transport adapter; it supplies no sibling chat-model limits.
   models.dev enriches an ID only when its record matches. A model with no

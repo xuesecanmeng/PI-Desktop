@@ -11,18 +11,15 @@ const MAX_RETRY_DELAY_MS = 1_000;
 const MAX_ERROR_EXCERPT_CHARS = 300;
 
 /**
- * `client_version` sent to ChatGPT's `GET /codex/models`.
+ * Compatibility version sent only to ChatGPT's `GET /codex/models`.
  *
- * The endpoint rejects a request without it (HTTP 400, "client_version Field
- * required"). The value may also affect which models the list includes, so
- * keep it at a current Codex CLI release.
- * pi-ai does not call this endpoint and exposes no Codex client version, so
- * this is the version of the official Codex CLI (github.com/openai/codex)
- * that was verified to list the current ChatGPT models (0.159.2 lists
- * `gpt-6.1-sol`, 2026-09-30). Bump it to a newer Codex CLI release when a
- * model the account can use is missing from this list.
+ * The endpoint requires this field and filters models by client version.
+ * Use 9.9.9 rather than a stale CLI release pin: verified on 2026-11-18 to
+ * include GPT-6.2 Sol and Astra, which 0.159.2 omitted for the same account.
+ * This is a discovery compatibility sentinel, not an installed CLI version;
+ * it does not change authentication or the model request transport.
  */
-export const CODEX_MODELS_CLIENT_VERSION = "0.159.2";
+export const CODEX_MODELS_CLIENT_VERSION = "9.9.9";
 
 const NON_CONVERSATION_MODEL =
   /(?:^|[-_/])(?:imagine|image|video|tts|stt|speech|embed(?:ding)?|whisper|aurora|flux|realtime|moderation)(?:$|[-_/])/i;

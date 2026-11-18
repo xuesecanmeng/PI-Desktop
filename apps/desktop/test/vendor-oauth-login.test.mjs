@@ -1291,7 +1291,14 @@ test("a ChatGPT account lists the models /codex/models returns for its client ve
       }), { status: 400 });
     }
     return new Response(JSON.stringify({
-      models: [{ slug: "gpt-6-luna", visibility: "list" }, { slug: "gpt-6.1-sol", visibility: "list" }],
+      models: [
+        { slug: "gpt-6-luna", visibility: "list" },
+        { slug: "gpt-6.1-sol", visibility: "list" },
+        // A stale client version hides the newly released account models.
+        ...(url.searchParams.get("client_version") === "9.9.9"
+          ? ["gpt-6.2-sol", "gpt-6.2-astra"].map((slug) => ({ slug, visibility: "list" }))
+          : []),
+      ],
     }), { status: 200, headers: { "content-type": "application/json" } });
   };
   const { host, events, oauth } = harness({
@@ -1304,10 +1311,17 @@ test("a ChatGPT account lists the models /codex/models returns for its client ve
   oauth.respond({ loginId, promptId: prompt.request.promptId, value: codexLoginCode() });
   const done = await waitFor(events, "done");
   const row = host.providers.get(done.providerId);
-  assert.deepEqual(row.models.map((model) => model.id), ["gpt-6-luna", "gpt-6.1-sol"]);
+  const expectedIds = ["gpt-6-luna", "gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra"];
+  assert.deepEqual(row.models.map((model) => model.id), expectedIds);
   assert.equal(seen[0].pathname, "/backend-api/codex/models");
-  const binding = await oauth.bindingFor(done.providerId, "gpt-6.1-sol");
-  assert.equal(binding.baseUrl, "https://chatgpt.com/backend-api");
+  assert.equal(seen[0].searchParams.get("client_version"), "9.9.9");
+  const options = await oauth.listModels(done.providerId);
+  assert.deepEqual(options.map((model) => model.modelId), expectedIds);
+  for (const modelId of ["gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra"]) {
+    const binding = await oauth.bindingFor(done.providerId, modelId);
+    assert.equal(binding.baseUrl, "https://chatgpt.com/backend-api");
+    assert.equal(binding.apiStyle, "openai_codex_responses");
+  }
 });
 
 test("a failed ChatGPT model list logs the status and a token-free response excerpt", async () => {
