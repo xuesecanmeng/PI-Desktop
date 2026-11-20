@@ -129,11 +129,13 @@ async function checkConversationActionSpacing() {
   });
   await evaluate(`document.documentElement.dataset.platform = "win32";
     window.__PI_TOPBAR_FRAMES__ = {};
-    document.addEventListener("animationstart", function samplePanel(event) {
-      if (!["work-panel-in", "work-panel-out"].includes(event.animationName)) return;
-      const panel = event.target;
-      if (!panel.matches(".work-panel")) return;
-      const animation = panel.getAnimations().find(a => a.animationName === event.animationName);
+    requestAnimationFrame(function samplePanel() {
+      if (!window.__PI_TOPBAR_FRAMES__) return;
+      const panel = document.querySelector(".work-panel:not(.work-panel-pending)");
+      const animation = panel?.getAnimations().find(a =>
+        ["work-panel-in", "work-panel-out"].includes(a.animationName) &&
+        !Object.hasOwn(window.__PI_TOPBAR_FRAMES__, a.animationName));
+      if (!animation) { requestAnimationFrame(samplePanel); return; }
       const actions = document.querySelector(".ct-actions");
       const toggle = document.querySelector(".app-work-panel-toggle");
       const buttons = [...actions.querySelectorAll(".ct-icon-btn")];
@@ -143,7 +145,7 @@ async function checkConversationActionSpacing() {
       for (let step = 0; step <= 20; step++) {
         animation.currentTime = duration * step / 20;
         const gap = toggle.getBoundingClientRect().left - actions.getBoundingClientRect().right;
-        const reachable = buttons.every(button => {
+        const reachable = buttons.length > 0 && buttons.every(button => {
           const rect = button.getBoundingClientRect();
           const y = rect.top + rect.height / 2;
           return [rect.left + 1, rect.right - 1].every(x =>
@@ -152,10 +154,8 @@ async function checkConversationActionSpacing() {
         frames.push({ step, gap, reachable });
       }
       animation.currentTime = originalTime;
-      window.__PI_TOPBAR_FRAMES__[event.animationName] = frames;
-      if (event.animationName === "work-panel-out") {
-        document.removeEventListener("animationstart", samplePanel);
-      }
+      window.__PI_TOPBAR_FRAMES__[animation.animationName] = frames;
+      if (animation.animationName !== "work-panel-out") requestAnimationFrame(samplePanel);
     });`);
   try {
     await settle();
@@ -164,7 +164,8 @@ async function checkConversationActionSpacing() {
       await click(".app-work-panel-toggle", false);
       await waitFor(() => evaluate(`!!window.__PI_TOPBAR_FRAMES__[${name}]`), `sample ${name}`);
       const frames = await evaluate(`window.__PI_TOPBAR_FRAMES__[${name}]`);
-      const failures = frames.filter(frame => frame.gap < 8 || !frame.reachable);
+      // Two DOMRect coordinates can round independently at fractional display scaling.
+      const failures = frames.filter(frame => frame.gap < 8 - 0.0001 || !frame.reachable);
       assert.equal(failures.length, 0, `807×567 win32 ${name}: ${JSON.stringify(failures)}`);
       await settle();
     }
@@ -173,7 +174,7 @@ async function checkConversationActionSpacing() {
   } finally {
     await send("Emulation.clearDeviceMetricsOverride");
     await send("Emulation.setEmulatedMedia", { features: [] });
-    await evaluate(`document.documentElement.dataset.platform = ${JSON.stringify(platform)};`);
+    await evaluate(`delete window.__PI_TOPBAR_FRAMES__; document.documentElement.dataset.platform = ${JSON.stringify(platform)};`);
   }
 }
 

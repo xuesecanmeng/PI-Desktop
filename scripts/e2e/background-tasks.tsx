@@ -277,7 +277,11 @@ async function probe() {
     const todoTab = tabs.find((tab) => tab.textContent?.trim() === i18n.t("taskDock.tabTodo"))!;
     assert(!taskPanel.hidden, "Tasks tab must expose task controls");
     flushSync(() => todoTab.click());
-    assert(taskPanel.hidden, "Todo tab must hide task controls from display and keyboard navigation");
+    const todoPanel = document.getElementById(todoTab.getAttribute("aria-controls")!);
+    assert(todoTab.getAttribute("aria-selected") === "true" && todoPanel && !todoPanel.hidden,
+      "Todo tab must expose its own panel");
+    const inactiveTasks = document.getElementById(taskPanel.id);
+    assert(!inactiveTasks || inactiveTasks.hidden, "Todo tab must hide task controls from display and keyboard navigation");
     flushSync(() => document.querySelector<HTMLButtonElement>(".dock-toggle")!.click());
     select("B");
     select("fixture");
