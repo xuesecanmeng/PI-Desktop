@@ -5,6 +5,8 @@ import {
   isCommandShellId,
   normalizeRadialMenuPreferences,
   radialMenuWriteError,
+  normalizeSidebarModulePreferences,
+  sidebarModulesWriteError,
   validateNetworkProxy,
   validateSpeechSettings,
   type CommandShellId,
@@ -172,6 +174,7 @@ export function createProviderCatalogRuntime({
     return {
       ...(value as T),
       fileOpenTarget: value.fileOpenTarget === "external" ? "external" : "workpanel",
+      backgroundJobContinuationEnabled: (value as T & { backgroundJobContinuationEnabled?: unknown }).backgroundJobContinuationEnabled === true,
       infiniteProviderRetry: (value as T & { infiniteProviderRetry?: unknown })
         .infiniteProviderRetry === true,
       keepAwakeWhileRunning: (value as T & { keepAwakeWhileRunning?: unknown })
@@ -190,6 +193,13 @@ export function createProviderCatalogRuntime({
       autoCollapseThinking:
         (value as T & { autoCollapseThinking?: unknown }).autoCollapseThinking !== false,
       radialMenu: normalizeRadialMenuPreferences(value.radialMenu),
+      ...(Object.prototype.hasOwnProperty.call(value, "sidebarModules")
+        ? {
+            sidebarModules: normalizeSidebarModulePreferences(
+              (value as T & { sidebarModules?: unknown }).sidebarModules,
+            ),
+          }
+        : {}),
       defaultCommandShell: isCommandShellId(value.defaultCommandShell)
         ? value.defaultCommandShell
         : defaultCommandShellForPlatform(process.platform),
@@ -203,6 +213,7 @@ export function createProviderCatalogRuntime({
     const value = settings as T & {
       defaultCommandShell?: unknown;
       infiniteProviderRetry?: unknown;
+      backgroundJobContinuationEnabled?: unknown;
       keepAwakeWhileRunning?: unknown;
       scheduledTasksEnabled?: unknown;
       jevEnabled?: unknown;
@@ -228,6 +239,9 @@ export function createProviderCatalogRuntime({
       throw Object.assign(new Error("defaultCommandShell is invalid"), {
         errorCode: ErrorCodes.COMMAND_SHELL_INVALID,
       });
+    }
+    if (Object.prototype.hasOwnProperty.call(value, "backgroundJobContinuationEnabled") && typeof value.backgroundJobContinuationEnabled !== "boolean") {
+      throw Object.assign(new Error("backgroundJobContinuationEnabled is invalid"), { errorCode: "INVALID_ARGUMENT" });
     }
     if (
       Object.prototype.hasOwnProperty.call(value, "infiniteProviderRetry") &&
@@ -315,6 +329,14 @@ export function createProviderCatalogRuntime({
     const radialMenuProblem = radialMenuWriteError(value.radialMenu);
     if (radialMenuProblem) {
       throw Object.assign(new Error(radialMenuProblem), {
+        errorCode: ErrorCodes.INVALID_PARAMS,
+      });
+    }
+    const sidebarModulesProblem = sidebarModulesWriteError(
+      (value as T & { sidebarModules?: unknown }).sidebarModules,
+    );
+    if (sidebarModulesProblem) {
+      throw Object.assign(new Error(sidebarModulesProblem), {
         errorCode: ErrorCodes.INVALID_PARAMS,
       });
     }

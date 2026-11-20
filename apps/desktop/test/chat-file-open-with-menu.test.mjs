@@ -17,12 +17,13 @@ import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { readTranscriptSource } from "./helpers/source-contracts.mjs";
+import * as hooks from "./helpers/react-hook-stub.mjs";
 import * as chatLinks from "../src/lib/chat-links.ts";
 
 const read = (relative) => readFileSync(new URL(relative, import.meta.url), "utf8");
 
 /** Compile one desktop module and evaluate it against the given mocks. */
-function loadModule(relative, imports) {
+function loadModule(relative, imports, globals = {}) {
   const file = new URL(relative, import.meta.url);
   const { outputText } = ts.transpileModule(read(relative), {
     compilerOptions: {
@@ -33,13 +34,14 @@ function loadModule(relative, imports) {
     fileName: file.pathname,
   });
   const module = { exports: {} };
-  new Function("require", "exports", "module", outputText)(
+  new Function("require", "exports", "module", ...Object.keys(globals), outputText)(
     (id) => {
       assert.ok(Object.hasOwn(imports, id), `unmocked dependency: ${id}`);
       return imports[id];
     },
     module.exports,
     module,
+    ...Object.values(globals),
   );
   return module.exports;
 }
@@ -284,6 +286,63 @@ test("local file menus add VS Code and Explorer while retaining the real HTML fi
       ]);
     } else assert.ok(items.every(item => !item.submenu));
   }
+});
+
+test("late file actions keep the opening selection action exactly once", () => {
+  class Row {
+    nodeType = 1;
+    contains(node) { return node === this; }
+    closest() { return null; }
+    querySelector() { return null; }
+  }
+  const target = new Row();
+  const selection = {
+    anchorNode: target, focusNode: target, rangeCount: 1, isCollapsed: false,
+    getRangeAt: () => ({ commonAncestorContainer: target }),
+    toString: () => "selected excerpt",
+  };
+  const { useContextMenu } = loadModule("../src/components/ContextMenu.tsx", {
+    react: hooks, "react/jsx-runtime": jsxRuntime, "./icons": {},
+    "../lib/portal-visibility": {}, "../lib/context-menu": {},
+    "../lib/selection-tex": loadModule("../src/lib/selection-tex.ts", {}),
+  }, {
+    Node: Row, HTMLTextAreaElement: class {},
+    document: { activeElement: null }, window: { getSelection: () => selection },
+  });
+  const { openContextMenu, closeContextMenu } = hooks.__mount(useContextMenu);
+  const menu = () => hooks.__render(useContextMenu).contextMenu;
+  const ids = () => menu().items.map(item => item.id);
+  const event = { currentTarget: target, clientX: 90, clientY: 40, preventDefault() {}, stopPropagation() {} };
+  const copy = { id: "copy-full-path", label: "Copy full path" };
+  const openWith = { id: "open-with", label: "Open with" };
+  const pluginId = "plugin-selection:fixture/excerpt";
+  let delivered;
+  const selectionItems = (text) => text ? [{
+    id: pluginId, label: "Send excerpt", onSelect: () => { delivered = text; },
+  }] : [];
+
+  const update = openContextMenu(event, { items: [copy] }, selectionItems);
+  assert.deepEqual(ids(), [copy.id, pluginId]);
+  selection.isCollapsed = true; // The menu has taken focus before metadata arrives.
+  update([openWith, copy]);
+  update(menu().items);
+  assert.deepEqual(ids(), [openWith.id, copy.id, pluginId]);
+  update([]);
+  assert.deepEqual(ids(), [pluginId]);
+  menu().items.at(-1).onSelect();
+  assert.equal(delivered, "selected excerpt");
+
+  const nextUpdate = openContextMenu(event, { items: [copy] }, selectionItems);
+  update([openWith]); // Same pointer coordinates, different request.
+  assert.deepEqual(ids(), [copy.id]);
+  closeContextMenu();
+  nextUpdate([openWith]);
+  assert.equal(menu(), null);
+  openContextMenu(event, { items: [] }, selectionItems);
+  assert.equal(menu(), null);
+  selection.isCollapsed = false;
+  openContextMenu(event, { items: [] }, selectionItems);
+  assert.deepEqual(ids(), [pluginId]);
 });
 
 test("HTML inspection keeps generic actions on missing files and reports unexpected lookup failures in diagnostics", async () => {

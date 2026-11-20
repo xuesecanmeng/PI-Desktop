@@ -17,6 +17,7 @@ let tasks: BackgroundTaskSummary[] = [];
 let revision = 0;
 let deferOutput = false;
 let rejectStop = false;
+let cancellation: { id: string; fail: () => void } | undefined;
 let root: Root | undefined;
 
 function assert(value: unknown, label: string): asserts value {
@@ -51,6 +52,11 @@ Object.defineProperty(window, "piDesktop", {
           if (deferOutput) return new Promise<BackgroundTaskOutput>((resolve) => pending.set(id, resolve));
           return output(id);
         }
+        if (channel === IPC.invoke.backgroundTasksCancelContinuation) {
+          return new Promise<never>((_, reject) => {
+            cancellation = { id: payload!.id, fail: () => reject(new Error("Fixture cancellation failure")) };
+          });
+        }
         if (channel === IPC.invoke.backgroundTasksStop) {
           stopRequests.push(payload!.id);
           if (rejectStop) throw new Error("Fixture stop failure");
@@ -81,6 +87,7 @@ async function mount(count = 10) {
   revision = 0;
   deferOutput = false;
   rejectStop = false;
+  cancellation = undefined;
   tasks = Array.from({ length: count }, (_, index) => ({
     id: `task-${index}`, sessionId: "fixture",
     command: `node output-fixture.mjs --task=${index} ${"long-command-".repeat(8)}`,
@@ -225,6 +232,23 @@ async function probe() {
     select("B");
     assert(document.querySelectorAll(".task-row").length === 1 && row(0).dataset.state === "running",
       "B's task must remain running after A stops");
+  });
+
+  await check("a late continuation cancellation error stays with its session", async () => {
+    await mountSessions();
+    tasks = tasks.map(task => task.id === "task-A" ? { ...task, continuation: "pending" } : task);
+    for (const listener of listeners) listener();
+    const label = i18n.t("backgroundTasks.cancelContinuation");
+    await until(() => !!row(0).textContent?.includes(label), "A's cancellation control is missing");
+    click(0, label);
+    await until(() => cancellation?.id === "task-A", "wrong cancellation request");
+    select("B");
+    cancellation!.fail();
+    await frame();
+    assert(!document.querySelector('[role="alert"]'), "A's cancellation error appeared in B");
+    select("A");
+    await until(() => !!document.querySelector('[role="alert"]'), "A's cancellation error was lost");
+    assert(stopRequests.length === 0, "cancelling continuation must not stop the process");
   });
 
   await check("returning after idle polling cannot revive an expired finished row", async () => {

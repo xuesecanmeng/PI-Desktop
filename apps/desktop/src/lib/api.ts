@@ -177,7 +177,9 @@ import {
   normalizeNetworkProxy,
   normalizeNetworkPolicy,
   normalizeRadialMenuPreferences,
+  normalizeSidebarModulePreferences,
   radialMenuWriteError,
+  sidebarModulesWriteError,
   resolveFontScale,
   normalizeChatContentMaxWidth,
   validateNetworkPolicy,
@@ -388,6 +390,7 @@ export type BackgroundTaskSummary = {
   state: "running" | "exited" | "failed" | "stopped";
   elapsedMs: number;
   exitCode?: number;
+  continuation?: "pending" | "started" | "consumed" | "cancelled" | "failed";
 };
 
 export type BackgroundTasksListResult = {
@@ -475,6 +478,7 @@ export function normalizeSettings(settings: AppSettings): AppSettings {
     ),
     fontScale: resolveFontScale(settings),
     radialMenu: normalizeRadialMenuPreferences(settings.radialMenu),
+    sidebarModules: normalizeSidebarModulePreferences(settings.sidebarModules),
     networkProxy: normalizeNetworkProxy(
       (settings as { networkProxy?: unknown }).networkProxy,
     ),
@@ -533,6 +537,12 @@ export function validateSettingsWrite(settings: AppSettings): AppSettings {
   const radialMenuProblem = radialMenuWriteError(settings.radialMenu);
   if (radialMenuProblem) {
     throw Object.assign(new Error(radialMenuProblem), {
+      errorCode: "INVALID_PARAMS",
+    });
+  }
+  const sidebarModulesProblem = sidebarModulesWriteError(settings.sidebarModules);
+  if (sidebarModulesProblem) {
+    throw Object.assign(new Error(sidebarModulesProblem), {
       errorCode: "INVALID_PARAMS",
     });
   }
@@ -919,6 +929,8 @@ export const api = {
     invoke<BackgroundTasksListResult>(IPC.invoke.backgroundTasksList),
   backgroundTasksOutput: (id: string) =>
     invoke<BackgroundTaskOutput>(IPC.invoke.backgroundTasksOutput, { id }),
+  backgroundTasksCancelContinuation: (id: string) =>
+    invoke<{ ok: boolean }>(IPC.invoke.backgroundTasksCancelContinuation, { id }),
   backgroundTasksStop: (id: string) =>
     invoke<{ ok: boolean; found: boolean }>(IPC.invoke.backgroundTasksStop, { id }),
   onBackgroundTasksChanged: (listener: (payload: { version?: number }) => void) => {
@@ -1576,7 +1588,7 @@ export const api = {
   pluginViewOpen: (
     pluginId: string,
     viewId: string,
-    extra?: { sessionId?: string; location?: string; tabId?: string },
+    extra?: { sessionId?: string; location?: string; tabId?: string; selection?: string },
   ) => invoke(IPC.invoke.pluginViewOpen, { pluginId, viewId, ...extra }),
   pluginViewClose: (pluginId: string, viewId: string, extra?: { sessionId: string; tabId?: string }) =>
     invoke(IPC.invoke.pluginViewClose, { pluginId, viewId, ...extra }),

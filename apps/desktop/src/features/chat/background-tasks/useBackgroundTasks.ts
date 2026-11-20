@@ -257,7 +257,7 @@ export function useBackgroundTasks(
    */
   const remove = useCallback((id: string): boolean => {
     const task = sessionTasks.find((candidate) => candidate.id === id);
-    if (!task || task.state === "running") {
+    if (!task || task.state === "running" || task.continuation === "pending") {
       setError({ kind: "remove", sessionId: sessionId ?? null });
       return false;
     }
@@ -265,6 +265,18 @@ export function useBackgroundTasks(
     setExpandedId((current) => current === id ? null : current);
     return true;
   }, [sessionId, sessionTasks]);
+
+  const cancelContinuation = useCallback(async (id: string) => {
+    const task = sessionTasks.find((entry) => entry.id === id && entry.sessionId === sessionIdRef.current);
+    if (!task) return;
+    try {
+      await api.backgroundTasksCancelContinuation(id);
+      if (mounted.current) refreshList.current?.();
+    } catch (failure) {
+      console.error("Background continuation cancellation failed", failure);
+      if (mounted.current) setError({ kind: "stop", sessionId: task.sessionId });
+    }
+  }, [sessionTasks]);
 
   const stop = useCallback(async (id: string) => {
     const task = sessionTasks.find((entry) => entry.id === id && entry.sessionId === sessionIdRef.current);
@@ -313,6 +325,7 @@ export function useBackgroundTasks(
     error: error && sessionId && error.sessionId === sessionId ? error.kind : null,
     toggleOutput,
     stop,
+    cancelContinuation,
     remove,
   };
 }

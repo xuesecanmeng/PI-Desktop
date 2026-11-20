@@ -177,8 +177,12 @@ export function useContextMenu() {
     Both are applied here so no call site can forget one.
   */
   const openContextMenu = useCallback(
-    (event: ReactMouseEvent<HTMLElement>, request: ContextMenuRequest) => {
-      if (!request.items.length) return;
+    (
+      event: ReactMouseEvent<HTMLElement>,
+      request: ContextMenuRequest,
+      selectionItems?: (selection: string) => ContextMenuItem[],
+    ) => {
+      if (!request.items.length && !selectionItems) return;
       event.preventDefault();
       event.stopPropagation();
       /*
@@ -188,14 +192,22 @@ export function useContextMenu() {
         target, is stored as empty so Copy still falls back.
       */
       const selection = snapshotSelection(event.currentTarget);
+      const selectionActions = new Map(selectionItems?.(selection).map((item) => [item.id, item]));
+      const withSelectionActions = (baseItems: ContextMenuItem[]) => selectionActions.size
+        ? [...baseItems.filter((item) => !selectionActions.has(item.id)), ...selectionActions.values()]
+        : baseItems;
+      const items = withSelectionActions(request.items);
+      if (!items.length) return;
       const point = pointForEvent(event);
       const rect = request.anchor ? event.currentTarget.getBoundingClientRect() : undefined;
       const anchorRect = rect ? { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom } : undefined;
-      setState({ ...request, point, anchorRect, selection });
-      // Late metadata may enrich this request, never a dismissed or newer menu.
-      return (items: ContextMenuItem[]) => setState((current) =>
-        current?.point === point ? { ...current, items } : current,
-      );
+      setState({ ...request, items, point, anchorRect, selection });
+      // Late metadata replaces this request's base items, not its selection actions.
+      return (baseItems: ContextMenuItem[]) => setState((current) => {
+        if (current?.point !== point) return current;
+        const items = withSelectionActions(baseItems);
+        return items.length ? { ...current, items } : null;
+      });
     },
     [],
   );

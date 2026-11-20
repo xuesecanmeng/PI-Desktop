@@ -43,37 +43,47 @@ export function latestTurnContextInspector(
   compactions?: readonly ContextCompactionMark[],
   currentModel?: { providerId?: string; modelId?: string },
 ): LatestTurnContextInspector | undefined {
+  const compaction = compactions?.at(-1);
   let latestUsageMessage: UiMessage | undefined;
-  let latestUsageIndex = -1;
+  // Walking back from the tail, meeting the checkpoint anchor before any
+  // usage means that usage predates the compaction.
+  let usagePredatesCompaction = false;
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
+    if (compaction && message.id === compaction.throughMessageId) {
+      usagePredatesCompaction = true;
+    }
     if (!message.parentToolCallId && message.usage) {
       latestUsageMessage = message;
-      latestUsageIndex = index;
       break;
     }
   }
-  const latestUsage = latestUsageMessage?.usage;
-  if (!latestUsage) return undefined;
-
-  const latestMark = compactions?.at(-1);
-  const boundaryIndex = latestMark
-    ? messages.findIndex((message) => message.id === latestMark.throughMessageId)
-    : -1;
-  const localEstimate = latestMark?.tokensAfter;
+  if (!latestUsageMessage?.usage) return undefined;
+  const latestUsage = latestUsageMessage.usage;
+  const snapshot = getSessionMessageSnapshot(messages);
+  // Failed or stopped replies can report usage without entering model history.
+  // Their UI row then follows the checkpoint anchor even if /compact ran later.
+  if (!usagePredatesCompaction && compaction?.createdAt) {
+    const reply = latestUsageMessage;
+    const failedOrStopped = reply.status === "error" || reply.status === "aborted" ||
+      reply.isError || reply.error;
+    usagePredatesCompaction = reply.role === "assistant" && Boolean(failedOrStopped) &&
+      snapshot.positions.has(compaction.throughMessageId) &&
+      Date.parse(reply.createdAt) < Date.parse(compaction.createdAt);
+  }
+  const localEstimate = compaction?.tokensAfter;
   const estimate =
     localEstimate !== undefined && Number.isFinite(localEstimate) && localEstimate >= 0
       ? localEstimate
-      : latestMark?.contextTokens;
+      : compaction?.contextTokens;
   const estimatedOccupancyTokens =
-    estimate !== undefined && Number.isFinite(estimate) && estimate >= 0 &&
-    boundaryIndex >= latestUsageIndex
+    usagePredatesCompaction && estimate !== undefined && Number.isFinite(estimate) && estimate >= 0
       ? Math.round(estimate)
       : undefined;
 
   const windowModel = estimatedOccupancyTokens !== undefined
-    ? latestMark?.providerId && latestMark.modelId
-      ? latestMark
+    ? compaction?.providerId && compaction.modelId
+      ? compaction
       : currentModel?.providerId && currentModel.modelId
         ? currentModel
         : latestUsageMessage
@@ -105,7 +115,7 @@ export function latestTurnContextInspector(
     responseOutputEstimated: latestTurn?.responseOutputEstimated ?? false,
     estimatedOccupancyTokens,
   };
-  const owner = getSessionMessageSnapshot(messages).owner;
+  const { owner } = snapshot;
   const previous = inspectors.get(owner);
   if (previous && previous.usage === result.usage &&
     sameUsage(previous.turnUsage, result.turnUsage) &&
