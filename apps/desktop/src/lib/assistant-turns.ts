@@ -10,10 +10,10 @@ import {
   withoutReasoningReplayPlaceholder,
 } from "@pi-desktop/shared";
 import { getToolAction, isDelegationStartTool } from "./tool-display";
-import { getAssistantTurnContent, messageContentFacts } from "./transcript-summary";
+import { messageContentFacts } from "./transcript-summary";
 
 export type AssistantActivityItem =
-  | { kind: "thinking"; message: UiMessage; sourceMessageId?: string }
+  | { kind: "thinking"; message: UiMessage }
   | {
       kind: "tool";
       message: UiMessage;
@@ -48,7 +48,7 @@ export type SubagentRun = {
 };
 
 export type AssistantTurnPart =
-  | { kind: "message"; message: UiMessage; sourceMessageId?: string }
+  | { kind: "message"; message: UiMessage }
   | {
       kind: "activity";
       items: AssistantActivityItem[];
@@ -571,7 +571,10 @@ export function assistantTurnResponseOutputIsEstimated(
 }
 
 export function assistantTurnContent(entry: AssistantTurnEntry): string {
-  return getAssistantTurnContent(entry);
+  return assistantTurnMessages(entry)
+    .map((message) => (message.content || "").trim())
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 export function assistantTurnUsage(

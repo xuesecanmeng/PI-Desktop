@@ -367,12 +367,10 @@ folder/mixed-selection behavior. No system clipboard contents are changed.
 - **Preconditions**: Provider configured; a session is open.
 - **Steps**: 1) Leave Enter-to-send enabled. Type a draft and press Enter.
   2) Disable Enter-to-send in Settings. 3) Type a second draft and press
-  Cmd/Ctrl+Enter. 4) Press Enter and Shift+Enter in a third draft, then
-  Shift+Enter at the end and type one character.
+  Cmd/Ctrl+Enter. 4) Press Enter and Shift+Enter in a third draft.
 - **Expected**: Step 1 sends. After the setting is off, Cmd/Ctrl+Enter sends;
   plain Enter and Shift+Enter insert newlines and do not send. IME composition
-  and an open autocomplete menu still take precedence over send. The character
-  typed on the empty last line stays on that line.
+  and an open autocomplete menu still take precedence over send.
 - **Specs linked**: `04-ux/01-ui-ia.md`, `04-ux/08-component-spec.md` §11.5,
   `04-ux/09-interaction-patterns.md` §1.2
 - **Acceptance**: C (composer send)
@@ -2969,32 +2967,18 @@ must keep splitting are covered by `markdown-blocks.test.mjs`.
      closing fence arrives.
   2. Scroll the completed diagram into view, toggle source, copy the source,
      and switch between light and dark themes.
-  3. Copy SVG and export SVG; parse the clipboard text and downloaded file
-     as standalone SVG, verify the diagram labels, explicit dimensions and
-     resolved UI font, then repeat in a README preview. Give the preview a
-     different font from the document root and themed node colors; open
-     exported SVG in an isolated SVG document and compare computed fonts and
-     colors. In SVG export fixtures, verify app CSS variables, per-node
-     overrides, nested fallbacks, inline styles and presentation attributes,
-     export from source
-     view, and that the live SVG remains unchanged. Deny clipboard access
-     and force download setup failure; verify localized error feedback.
-     Repeat while rendering and with invalid input: SVG actions stay disabled.
-     Switch diagrams/themes and confirm subsequent exports use the new SVG.
-  4. Scroll upward so transcript follow is paused, then bring another completed
+  3. Scroll upward so transcript follow is paused, then bring another completed
      diagram near the viewport.
-  5. Render invalid and over-20,000-character Mermaid sources plus a payload
+  4. Render invalid and over-20,000-character Mermaid sources plus a payload
      attempting an HTML label, external image, link, or Mermaid config override.
-  6. Expand thinking content containing a `mermaid` fence.
+  5. Expand thinking content containing a `mermaid` fence.
 - **Expected**:
   - The partial stream remains a normal source code block; only the complete
     answer fence starts rendering, and only near the viewport. Ordinary code
     fences and thinking Mermaid fences retain their source presentation.
   - The diagram uses bounded card chrome, remains within the transcript width,
     switches theme without stale colors, and exposes keyboard-accessible
-    diagram/source and copy controls. Source copy returns the original fence
-    source; SVG copy returns XML text and SVG export downloads `diagram.svg`.
-    Exported content retains the sanitization applied to the preview.
+    diagram/source and copy controls. Copy returns the original fence source.
   - Diagram height changes keep a pinned transcript at the bottom but never
     resume follow after the user scrolls upward.
   - Invalid, oversized, or unsafe input cannot fail the assistant turn, execute
@@ -3004,9 +2988,7 @@ must keep splitting are covered by `markdown-blocks.test.mjs`.
   `04-ux/09-interaction-patterns.md` §2, `05-security/01-security.md` §2, D165
 - **Acceptance**: C (chat & stream), Security, Quality
 - **Milestone**: M5
-- **Status**: Unit-covered (`mermaid-rendering.test.mjs`); README SVG copy/export,
-  theme/source updates, and error recovery covered in isolated Electron
-  (`mermaid-export-user-path.test.mjs`). Remaining rendered security and
+- **Status**: Unit-covered (`mermaid-rendering.test.mjs`); rendered security and
   visual scenario Draft
 
 ## E2E-CHAT-opaque-floating-decision-and-retry-surfaces: Dock, Plan approval, and retry surfaces occlude transcript text
@@ -4465,11 +4447,6 @@ command, a delegate, and an explicit Stop. Accepted input is delivered once.
   singleton segment, literal-final-item leaf selection, failure/denial/recovery,
   retained-pane remounts, run rows keeping their details closed until opened, and
   a legacy search reveal.
-  Stream a Responses assistant message containing explicitly labelled progress
-  followed by final text in the same message. Check that the progress is
-  inside the disclosure before the final text appears. Settle and reload the
-  message; only the final text should remain outside the collapsed process,
-  and expanding it should reveal the progress without changing the answer.
   In AI settings, check the display selector in English and Simplified Chinese
   at 800px, 1000px, and 1440px window widths with 100% and 150% font scales.
   Select all three values and verify each remains visibly selected and saved.
@@ -4549,26 +4526,6 @@ command, a delegate, and an explicit Stop. Accepted input is delivered once.
   three window widths, and both font scales with isolated Electron state.
 - **Specs:** 04-ux/06-settings-ia, 04-ux/08-component-spec,
   04-ux/09-interaction-patterns; ADR turn-process-and-thinking-display.
-
-## E2E-CHAT-responses-interleaved-process
-
-- **Preconditions:** Offline mounted React transcript with Responses layout;
-  clipboard writes mocked, no live Desktop/provider.
-- **Steps:** In Flat/Fully folded, start empty thinking, then stream thinking,
-  commentary, search, thinking, commentary, search and final text start/deltas.
-  Include non-BMP characters. Open the first search before its group grows;
-  close only the second thinking row. Complete, expand groups and copy; repeat
-  after remounting a cloned completed model with layout and no live ranges.
-- **Expected:** The empty start has no turn; the next visible delta must render.
-  Two independent thinking/search rows retain block order and disclosure choices
-  through deltas/completion. Expanded completed/reopened groups keep that order.
-  Only `Verified answer 🚀.` appears outside the process under the original ID
-  and reaches Copy. Empty starts and progress text never appear as an answer.
-- **Automation:** `scripts/e2e/turn-process.tsx` via `pnpm test:e2e:transcript`;
-  reopened UI model only, not Host persistence.
-- **Specs:** `03-runtime/02-agent-runtime.md`, `04-ux/08-component-spec.md`;
-  ADR turn-process-and-thinking-display. **Acceptance:** C / F.
-  **Milestone:** Maintenance. **Status:** Automated; isolated Windows harness passed 2026-11-19.
 
 ## E2E-OUTPUT-CAP-716: Keep model requests inside the published context window
 

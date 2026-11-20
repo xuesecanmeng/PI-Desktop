@@ -1,7 +1,5 @@
 import type { MessageUsage, UiMessage } from "@pi-desktop/shared";
 import type { AssistantActivityItem, AssistantTurnEntry, AssistantTurnPart } from "./assistant-turns";
-import { projectAssistantCommentary } from "./assistant-commentary";
-import { orderedActivityParts, projectResponseLayout } from "./assistant-response-layout";
 
 const contentFacts = new WeakMap<UiMessage, { trimmedContent: string; hasContent: boolean }>();
 
@@ -53,11 +51,10 @@ export function getAssistantTurnSummary(entry: AssistantTurnEntry): AssistantTur
     hasContent: false, process: [], responses: [],
   };
   const last = entry.parts.at(-1);
+  const answer = last?.kind === "message" && messageContentFacts(last.message).hasContent ? last : undefined;
   for (const part of entry.parts) {
     if (part.kind === "activity") {
-      const ordered = orderedActivityParts(part);
-      if (ordered) result.process.push(...ordered);
-      else result.process.push(part);
+      result.process.push(part);
       for (const item of part.items) {
         result.activityItems.push(item);
         if (item.kind !== "tool") continue;
@@ -69,20 +66,9 @@ export function getAssistantTurnSummary(entry: AssistantTurnEntry): AssistantTur
     }
     const message = part.message;
     result.messages.push(message);
-    const projected = projectResponseLayout(message) ?? projectAssistantCommentary(message);
-    if (projected && "steps" in projected) {
-      // With no activity slot (e.g. just commentary + final), the text part owns the progress rows.
-      if (projected.steps.every(step => step.kind === "message")) result.process.push(...projected.steps);
-    } else if (projected) {
-      for (const progress of projected.progress) {
-        result.process.push({ kind: "message", message: progress, sourceMessageId: message.id });
-      }
-    }
-    const reply = projected ? { ...part, message: projected.reply } : part;
-    const hasReply = messageContentFacts(reply.message).hasContent;
-    if ((part === last && hasReply) || message.error) result.responses.push(reply);
-    else if (hasReply || !projected) result.process.push(reply);
-    if (hasReply) {
+    if (part === answer || message.error) result.responses.push(part);
+    else result.process.push(part);
+    if (messageContentFacts(message).hasContent) {
       result.actionMessage = message;
       result.hasContent = true;
     }
@@ -119,7 +105,7 @@ export function getAssistantTurnSummary(entry: AssistantTurnEntry): AssistantTur
 /** Do not retain duplicated reply text in the session-wide projection cache. */
 export function getAssistantTurnContent(entry: AssistantTurnEntry): string {
   return getAssistantTurnSummary(entry).messages
-    .map((message) => messageContentFacts((projectResponseLayout(message) ?? projectAssistantCommentary(message))?.reply ?? message).trimmedContent)
+    .map((message) => messageContentFacts(message).trimmedContent)
     .filter(Boolean)
     .join("\n\n");
 }

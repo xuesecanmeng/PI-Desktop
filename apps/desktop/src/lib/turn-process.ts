@@ -8,16 +8,16 @@ import type {
 import { isStandaloneRunActivity } from "./assistant-turns";
 import type { TranscriptDisplayMode } from "./transcript-display-mode";
 import { isDelegationStartTool } from "./tool-display";
-import { getAssistantTurnSummary } from "./transcript-summary";
 
 export function isThinkingActive(message: UiMessage, active: boolean): boolean {
   return active && message.status === "streaming" && !message.content.trim();
 }
 
 export function isTurnThinking(
-  latestPart: AssistantTurnPart | undefined,
+  parts: readonly AssistantTurnPart[],
   active: boolean,
 ): boolean {
+  const latestPart = parts.at(-1);
   const latestActivity =
     latestPart?.kind === "activity" ? latestPart.items.at(-1) : undefined;
   return (
@@ -31,9 +31,9 @@ export function processContainsMessage(
   messageId: string,
 ): boolean {
   return parts.some((part) => {
-    if (part.kind === "message") return part.message.id === messageId || part.sourceMessageId === messageId;
+    if (part.kind === "message") return part.message.id === messageId;
     return part.items.some((item) => {
-      if (item.message.id === messageId || (item.kind === "thinking" && item.sourceMessageId === messageId)) return true;
+      if (item.message.id === messageId) return true;
       return (
         item.kind === "tool" &&
         Boolean(item.delegate?.items.some((row) => row.message.id === messageId))
@@ -298,8 +298,25 @@ export function liveHistoryTurnId(
   return undefined;
 }
 
+/**
+ * Only a trailing assistant text can be the answer: text followed by tools is
+ * progress. The stream carries no final-answer marker, so a live trailing text
+ * remains visible until a later activity establishes that it was intermediate.
+ * Errors remain outside the disclosure even when more activity follows them.
+ */
 export function projectTurnProcess(entry: AssistantTurnEntry) {
-  const { process, responses } = getAssistantTurnSummary(entry);
+  const last = entry.parts.at(-1);
+  const answer =
+    last?.kind === "message" && last.message.content.trim() ? last : undefined;
+  const process: AssistantTurnPart[] = [];
+  const responses: Extract<AssistantTurnPart, { kind: "message" }>[] = [];
+  for (const part of entry.parts) {
+    if (part.kind === "message" && (part === answer || part.message.error)) {
+      responses.push(part);
+    } else {
+      process.push(part);
+    }
+  }
   return { process, responses };
 }
 
