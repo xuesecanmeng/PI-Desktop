@@ -32,6 +32,7 @@ import {
   type RuntimeProviderConfig,
 } from "./runtime.js";
 import { estimateOutputCapInputTokens, requestTranscript } from "./output-cap.js";
+import { builtinModeDefinition } from "./mode-definitions.js";
 
 import { COMPACTION_SUMMARY_MAX_RETRIES } from "./compaction-summary-input.js";
 import { loadInstructionChain, type ProjectInstructions } from "./project-instructions.js";
@@ -196,6 +197,7 @@ function createRuntime(
     pluginSkills: import("./plugin-skills-prompt.js").PluginSkillDef[];
     commandShell: CommandShellOption;
     jevApiKey: string;
+    codemodeEnabled: boolean;
     turnId: string;
     host: { call: ReturnType<typeof vi.fn>; onNotification?: ReturnType<typeof vi.fn> };
     onEvent: (envelope: unknown) => void;
@@ -206,6 +208,7 @@ function createRuntime(
     sessionId: "session-1",
     mode: overrides.mode === "chat" ? "plan" : overrides.mode ?? "agent",
     jevApiKey: overrides.jevApiKey,
+    codemodeEnabled: overrides.codemodeEnabled,
     turnId: overrides.turnId,
     provider: overrides.provider ?? provider,
     commandShell: overrides.commandShell ?? commandShell,
@@ -231,6 +234,135 @@ function createRuntime(
     onEvent: overrides.onEvent ?? vi.fn(),
   });
 }
+
+it("reads each explicit file line range once before passing its text to the model", async () => {
+  const call = vi.fn(async (method: string, _params: unknown) => {
+    if (method === "tools.fileBatchCapabilities") return { version: 1, supported: true };
+    if (method === "tools.fileBatchRegister") return { ticket: "test-ticket" };
+    if (method === "tools.fileBatchSeal") return { ok: true };
+    if (method === "tools.execute") return { ok: true, content: { content: "85: saved first\n86: saved second", totalLines: 100 } };
+  });
+  const onEvent = vi.fn();
+  const runtime = createRuntime({ host: { call }, onEvent, projectPath: "/project", workspaceRoot: "/project" });
+  const agent = (runtime as unknown as { agent: Agent }).agent;
+  const model = vi.spyOn(agent, "prompt").mockResolvedValue(undefined);
+  const reference = { kind: "file" as const, path: "/project/src/gpt.py", name: "gpt.py", lineRange: { start: 85, end: 86 } };
+  const local = { kind: "file" as const, path: "/external/large.bin", name: "large.bin", size: 67108865, localReference: "11111111-2222-4333-8444-555555555555" };
+  try {
+    await runtime.prompt({ text: "Explain these lines", attachments: [reference, reference, local] }, "prompt", "turn");
+    expect(call.mock.calls.filter(([method]) => method === "tools.execute")).toEqual([
+      ["tools.execute", expect.objectContaining({
+        toolName: "Read",
+        turnId: "turn",
+        workspaceOnly: true,
+        args: { path: "/project/src/gpt.py", offset: 84, limit: 2 },
+      })],
+    ]);
+    expect(model).toHaveBeenCalledWith(expect.objectContaining({
+      role: "user",
+      content: expect.stringContaining("85: saved first"),
+    }));
+    expect(model).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("86: saved second") }));
+    expect(model).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("/external/large.bin (67108865 bytes)") }));
+    expect(call.mock.calls.map(([method]) => method)).not.toContain("tools.fileBatchRegister");
+    expect(onEvent.mock.calls.map(([event]) => event.type)).not.toContain("tool_end");
+  } finally {
+    await runtime.dispose();
+  }
+});
+
+it("refreshes the staged objective before reading file references for the same prompt", async () => {
+  let readSystemPrompt: string | undefined;
+  const call = vi.fn(async (method: string) => {
+    if (method === "project.instructions.resolve") readSystemPrompt = agent.state.systemPrompt;
+    if (method === "tools.execute") {
+      return { ok: true, content: { content: "saved review line" } };
+    }
+  });
+  const runtime = createRuntime({ host: { call }, projectPath: "/project", workspaceRoot: "/project" });
+  runtime.setMode("goal", builtinModeDefinition("goal"));
+  const agent = (runtime as unknown as { agent: Agent }).agent;
+  const model = vi.spyOn(agent, "prompt").mockResolvedValue(undefined);
+  try {
+    await runtime.prompt({
+      text: "Review this line",
+      modeTurn: { runId: "run", stageId: "work", origin: "user", enteredStage: true,
+        input: "Review snapshot objective", artifactPaths: { goal: ".pi/goals/run.md" } },
+      attachments: [{ kind: "file", path: "/project/review.txt", name: "review.txt", lineRange: { start: 2, end: 2 } }],
+    }, "prompt", "turn");
+    expect(model).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("saved review line") }));
+    expect(readSystemPrompt).toContain("Review snapshot objective");
+    expect(call).toHaveBeenCalledWith("tools.execute", expect.objectContaining({ workspaceOnly: true, mode: "goal" }));
+  } finally {
+    await runtime.dispose();
+  }
+});
+
+it.each([
+  { label: "too many", attachments: Array.from({ length: 5 }, (_, index) => ({
+    kind: "file" as const, path: `/project/${index}.txt`, name: `${index}.txt`, lineRange: { start: 1, end: 1 },
+  })) },
+  { label: "invalid", attachments: [
+    { kind: "file" as const, path: "/project/a.txt", name: "a.txt", lineRange: { start: 2, end: 1 } },
+  ] },
+  { label: "ambiguous local and line", attachments: [
+    { kind: "file" as const, path: "/project/a.txt", name: "a.txt", lineRange: { start: 1, end: 2 }, localReference: "11111111-2222-4333-8444-555555555555" },
+  ] },
+])("rejects $label file references before any Host read", async ({ attachments }) => {
+  const call = vi.fn();
+  const runtime = createRuntime({ host: { call }, projectPath: "/project", workspaceRoot: "/project" });
+  try {
+    await expect(runtime.resolveFileLineReferences({ text: "Review", attachments }))
+      .rejects.toMatchObject({ errorCode: "INVALID_ARGUMENT" });
+    expect(call.mock.calls.filter(([method]) => method === "tools.execute")).toEqual([]);
+  } finally {
+    await runtime.dispose();
+  }
+});
+
+it("restores a recorded line-range excerpt without synthesizing an assistant tool call", async () => {
+  const runtime = createRuntime({ history: [{
+    id: "file-lines", role: "user", content: "Review /project/a.txt (85:86)",
+    createdAt: "2026-11-08T00:00:00.000Z",
+    attachments: [{ kind: "file", ref: "/project/a.txt", name: "a.txt",
+      lineRange: { start: 85, end: 86 }, text: "recorded saved excerpt" },
+      { kind: "file", ref: "/external/large.bin", name: "large.bin", size: 67108865,
+        localReference: "11111111-2222-4333-8444-555555555555" }],
+  }] });
+  try {
+    const messages = (runtime as unknown as { agent: Agent }).agent.state.messages;
+    expect(messages.filter(message => message.role === "user")).toEqual([expect.objectContaining({
+      role: "user", content: expect.stringContaining('<file_lines source="/project/a.txt (85:86)">\nrecorded saved excerpt\n</file_lines>'),
+    })]);
+    expect(messages.some(message => message.role === "assistant" || message.role === "toolResult")).toBe(false);
+    expect(messages.find(message => message.role === "user")?.content).toContain("/external/large.bin (67108865 bytes)");
+  } finally {
+    await runtime.dispose();
+  }
+});
+
+it.each([
+  { denied: true, status: "blocked", reason: "Read denied" },
+  { denied: false, status: "failed", reason: "File not found" },
+])("labels a $status file reference separately from file content", async ({ denied, status, reason }) => {
+  const call = vi.fn(async (method: string) => {
+    if (method === "tools.execute") return { ok: false, denied, content: reason };
+  });
+  const runtime = createRuntime({ host: { call }, projectPath: "/project", workspaceRoot: "/project" });
+  const agent = (runtime as unknown as { agent: Agent }).agent;
+  const model = vi.spyOn(agent, "prompt").mockResolvedValue(undefined);
+  const reference = { kind: "file" as const, path: "/project/sample.txt", name: "sample.txt", lineRange: { start: 2, end: 2 } };
+  try {
+    await runtime.prompt({ text: "Explain this line", attachments: [reference] });
+    const message = model.mock.calls[0]?.[0];
+    expect(message).toMatchObject({
+      content: expect.stringContaining(`status="${status}">\n${reason}\n</file_reference_error>`),
+    });
+    expect(message).not.toMatchObject({ content: expect.stringContaining("<file_lines") });
+  } finally {
+    await runtime.dispose();
+  }
+});
 
 function runtimeTool(runtime: DesktopAgentRuntime, name: string): AgentTool {
   const internal = runtime as unknown as { agent: { state: { tools: AgentTool[] } } };
@@ -988,6 +1120,7 @@ describe("Task/read mixed-batch safety", () => {
    */
   function setupMixedBatch(
     calls: unknown[] = [taskCall("task"), readCall("read")],
+    options: { codemodeEnabled?: boolean } = {},
   ) {
     const entered: string[] = [];
     const events: any[] = [];
@@ -1002,6 +1135,7 @@ describe("Task/read mixed-batch safety", () => {
     };
     const runtime = createRuntime({
       host,
+      ...options,
       onEvent: (envelope) => { events.push((envelope as any).event); },
       subagents: [{
         name: "explorer",
@@ -1137,6 +1271,29 @@ describe("Task/read mixed-batch safety", () => {
       }
     },
   );
+
+  it("holds a same-batch codemode script behind a writable delegate", async () => {
+    const batch = setupMixedBatch([
+      taskCall("task"),
+      { type: "toolCall", id: "code", name: "codemode", arguments: { code: 'return await tools.Read({ path: "target.txt" });' } },
+    ], { codemodeEnabled: true });
+    try {
+      const pending = batch.runtime.prompt("Delegate, then script.");
+      await vi.waitFor(() => expect(subagentRuns.instances).toHaveLength(1));
+      await vi.waitFor(() =>
+        expect(batch.events.some((event) => event.type === "tool_start" && event.toolCallId === "code")).toBe(true));
+      // While the writable delegate runs, the script's nested Read never reaches Host.
+      await expect(vi.waitFor(() => expect(batch.entered).not.toEqual([]), { timeout: 300 })).rejects.toThrow();
+      subagentRuns.resolveRun!(settled());
+      await vi.waitFor(() => expect(batch.entered).toEqual(["code/1"]));
+      batch.release("code/1")!({ ok: true, content: "updated" });
+      await pending;
+      const end = batch.events.find((event) => event.type === "tool_end" && event.toolCallId === "code");
+      expect(JSON.stringify(end?.result)).toContain("updated");
+    } finally {
+      await teardown(batch.runtime);
+    }
+  });
 
   it("serializes a parent Read against an in-flight shared-workspace delegate Edit on the same path", async () => {
     const batch = setupMixedBatch([taskCall("task")]);
@@ -1561,6 +1718,8 @@ describe("DesktopAgentRuntime configuration matching", () => {
       runtimeFirstMismatch(runtime, { projectMemory: "Use the production database." }),
     ).toBe("projectMemory");
     expect(runtimeFirstMismatch(runtime, { mode: "plan" })).toBe("mode");
+    // Turning codemode on changes the tool list, so the runtime is retired.
+    expect(runtimeFirstMismatch(runtime, { codemodeEnabled: true })).toBe("codemodeEnabled");
     await runtime.dispose();
   });
 
@@ -9179,6 +9338,102 @@ describe("DesktopAgentRuntime per-turn context protection", () => {
     await runtime.dispose();
   });
 
+  it("shrinks the retained-tail fallback until it fits a calibrated budget (#2494)", async () => {
+    // A provider tokenizer that counts more tokens than the local estimate
+    // (CJK text, for one) teaches the calibration a ratio above 1. The
+    // fallback tail used to be sized by the raw estimate while the install
+    // check used the calibrated one, so every summary failure past the hard
+    // limit ended the turn with CONTEXT_COMPACTION_FAILED, on every retry.
+    const onEvent = vi.fn();
+    const host = {
+      call: vi.fn(async (method: string) => {
+        if (method === "project.instructions.resolve") return { entries: [] };
+        if (method === "tools.execute") return { ok: true, content: "x ".repeat(6_000) };
+        return undefined;
+      }),
+      onNotification: vi.fn(() => () => {}),
+    };
+    const runtime = createRuntime({
+      host,
+      onEvent,
+      provider: {
+        ...provider,
+        modelConfig: { ...provider.modelConfig!, contextWindow: 128_000, maxTokens: 128_000 },
+      },
+    });
+    const internal = runtime as any;
+    let requests = 0;
+    const usage = (input: number) => ({
+      input,
+      output: 50,
+      cacheRead: 0,
+      cacheWrite: 0,
+      totalTokens: input + 50,
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+    });
+    internal.models = {
+      streamSimple: (_model: unknown, context: any) => {
+        requests += 1;
+        const done = requests > 12;
+        const chars =
+          JSON.stringify(context.messages).length +
+          String(context.systemPrompt ?? "").length +
+          JSON.stringify(context.tools ?? []).length;
+        const message = {
+          ...assistantMessage({
+            content: done
+              ? [{ type: "text", text: "done" }]
+              : [{ type: "toolCall", id: `read-${requests}`, name: "Read", arguments: { path: `f${requests}.ts` } }],
+            stopReason: done ? "stop" : "toolUse",
+          }),
+          usage: usage(Math.round((chars / 4) * 1.8)),
+          timestamp: Date.now(),
+        } as AssistantMessage;
+        const stream = createAssistantMessageEventStream();
+        queueMicrotask(() => {
+          stream.push({ type: "start", partial: message });
+          stream.push({ type: "done", reason: done ? "stop" : "toolUse", message } as never);
+          stream.end(message);
+        });
+        return stream;
+      },
+      completeSimple: async () => {
+        throw new Error("summary relay unavailable");
+      },
+    };
+
+    try {
+      await runtime.prompt("Read every file.", "user-2494");
+
+      const events = onEvent.mock.calls.map(([envelope]) => (envelope as any).event);
+      expect(events).toContainEqual(
+        expect.objectContaining({ type: "compaction_end", ok: true, fallback: "retained_tail" }),
+      );
+      expect(events.filter((event) => event.type === "error")).toEqual([]);
+      expect(requests).toBe(13);
+    } finally {
+      await runtime.dispose();
+    }
+  });
+
+  it("names the checkpoint failure cause in the turn error (#2494)", async () => {
+    const runtime = createRuntime();
+    vi.spyOn(runtime as any, "contextBudget").mockReturnValue({
+      tokens: 225_000,
+      hardLimit: 224_000,
+      requestHeadroom: 32_000,
+    });
+    vi.spyOn(runtime as any, "performCompaction").mockImplementation(async () => {
+      (runtime as any).emitCompactionFailure("threshold", 225_000, "summary relay unavailable");
+      return false;
+    });
+
+    await expect((runtime as any).prepareNextTurn(nextTurn)).rejects.toThrow(
+      "CONTEXT_COMPACTION_FAILED: unable to create a checkpoint before the next model request: summary relay unavailable",
+    );
+    await runtime.dispose();
+  });
+
   it("keeps manual compaction failures terminal instead of silently dropping context", async () => {
     const host = { call: vi.fn().mockResolvedValue(undefined) };
     const onEvent = vi.fn();
@@ -11445,6 +11700,10 @@ describe("DesktopAgentRuntime subagents", () => {
     );
     expect(listed.details.resumable).toEqual([]);
     expect(listed.content[0].text).not.toContain("Reusable subagent sessions");
+    // TaskList must not advertise the `job` shape that made strict models
+    // resend a job next to a multi-id TaskWait (#2487).
+    expect(listed.content[0].text).toContain(`delegationIds=["${delegationId}"]`);
+    expect(listed.content[0].text).not.toContain("job=");
 
     subagentRuns.deferred = false;
     await runtime.dispose();

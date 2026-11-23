@@ -565,9 +565,12 @@ may be retained while exactly one workspace supplies the visible shell context.
   body offers Browser or an in-scope plugin view.
 - An artifact trigger atomically creates or reuses its resource, activates it,
   and opens the panel. Background artifacts never open the visible panel.
-- File resources use normalized paths as identity. Browser and plugin views
-  are singletons; repeated triggers preserve resource order and activate the
-  existing resource.
+- File resources use normalized paths as identity. Plugin views are
+  singletons; repeated triggers preserve resource order and activate the
+  existing resource. Browser is the exception: each page has its own tab, so
+  a clicked link opens another Browser tab and selecting Browser in the
+  launcher while one is open adds a blank Browser tab instead of activating
+  the existing page.
 - Once open, the panel header is a `tablist` that scrolls horizontally while a
   tight `+` trigger stays fixed beside it. Each tab owns its active state and
   close button; the active tab is scrolled into view. Clicking `+` creates a
@@ -663,6 +666,9 @@ may be retained while exactly one workspace supplies the visible shell context.
   Info continues to show the available version and the Releases action.
 - `downloaded` remains actionable until Restart to update or normal app quit;
   later scheduled/manual checks do not replace it with `checking`.
+- On Windows, Restart to update reuses the registered NSIS install scope when
+  exactly one exists. An all-users update requests elevation when needed.
+  The installer asks for the scope when it finds no registered install or finds both.
 - A compact update notice appears in the main pane's top-right safe area for
   the one-time manual reminder, in-app `downloading`, or `downloaded`. It stays
   clear of the bottom composer at every supported window size and draft height.
@@ -1372,6 +1378,13 @@ Running turns and pending approvals continue to gate the controls.
 - Editable controls (`input`, `textarea`, `select`, and
   `[contenteditable]`) preserve normal text editing and `Cmd/Ctrl+A/C/V`
   behavior.
+- Editable text controls in the main window expose a native context menu:
+  Undo, Redo, Cut, Copy, Paste, and Select All. Availability follows Electron's
+  edit flags; native role labels use Electron/OS localization. The menu targets
+  the originating window and frame and retains the current text selection.
+- Menu Paste uses the existing paste event path, including composer text and
+  image/file attachments. Read-only controls and renderer-owned context menus
+  retain their existing behavior.
 - Transcript prose, rendered Markdown, code blocks, and tool input/output
   remain text-selectable for inspection and copying.
 - Interactive controls nested inside selectable content remain
@@ -1891,16 +1904,20 @@ Project drag/drop follows these patterns:
 
 ### 9.2 Sidebar scrolling
 
-- The Recent sessions body is capped at ten compact rows and scrolls
-  internally once Load more has added rows beyond that height.
-- Retained project groups occupy the remaining sidebar height and scroll in a
-  separate region. Both regions stay independent from the footer and primary
-  navigation.
-- No horizontal scroll in sidebar
-- Scroll indicators use the platform's subtle overlay treatment without
-  changing either region's width. The 6px thumb is transparent at rest and
-  appears when the owning list is hovered or focused; dragging keeps it
-  visible until the interaction ends.
+- Pinned and Recent sessions use the height available after navigation and
+  the footer. When resizing the window or increasing app zoom leaves less
+  room, both lists shrink and scroll independently, keeping their headings
+  and room for at least one compact row each.
+- The Projects list takes the remaining height and scrolls independently.
+  The layout reserves room for a project header and two compact session rows
+  before letting Pinned or Recent grow. When Projects is hidden, Recent can
+  use the space freed by it.
+- Navigation and the footer stay in place while the lists scroll. If the
+  sidebar cannot fit the minimum heights, its body also scrolls so all
+  sections and the footer remain reachable. There is no horizontal scroll.
+- Scroll indicators use the global 6px overlay thumb without changing list
+  widths. It is transparent at rest, appears when the owning list is hovered,
+  focused, or scrolling, and stays visible while dragging.
 
 ### 9.3 Settings scrolling
 
@@ -2054,6 +2071,13 @@ This does not prevent state changes — it makes them instant.
 - A settled cross-display move refreshes the native minimum without enlarging a
   window already placed in a narrower tile. Normal bounds persistence and the
   internal work-panel/chat-width IPC contracts are unchanged.
+
+## Background task details
+
+The task header keeps the command on a single line with an ellipsis when it
+overflows. Expanding the row shows the full, selectable command above the
+output, preserving whitespace and wrapping long lines within the dock. The
+command is visible as soon as the row expands, even when output is empty.
 
 ## Background completion continuation
 

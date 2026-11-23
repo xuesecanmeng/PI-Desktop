@@ -17,6 +17,7 @@ const creation = source.slice(
 async function createMainWindow(systemVersion) {
   const mutations = [];
   const hostCalls = [];
+  const editableContextMenus = [];
   const screen = Object.assign(new EventEmitter(), {
     getDisplayMatching: () => ({ scaleFactor: 1.75 }),
   });
@@ -43,6 +44,7 @@ async function createMainWindow(systemVersion) {
   const windowState = { host: { call: async (...args) => { hostCalls.push(args); } } };
   await vm.runInNewContext(stripTypeScriptTypes(`(async () => { ${creation} })()`), {
     ...corners, ...background, installWindowsNativeSnap,
+    installEditableContextMenu: (window) => editableContextMenus.push(window),
     windowState, BrowserWindow, screen,
     process: { platform: "win32", getSystemVersion: () => systemVersion },
     restoredBounds: null, initialMinWidth: 800, initialMinHeight: 560,
@@ -52,6 +54,7 @@ async function createMainWindow(systemVersion) {
     join: () => "fixture-preload.cjs", getModuleDirectory: () => "fixture",
     app: { getLocale: () => "en" }, logger: { app() {} },
   });
+  assert.deepEqual(editableContextMenus, [windowState.mainWindow]);
   return { window: windowState.mainWindow, mutations, hostCalls, screen };
 }
 

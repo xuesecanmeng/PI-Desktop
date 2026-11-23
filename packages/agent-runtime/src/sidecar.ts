@@ -116,6 +116,7 @@ type RuntimeParams = {
   modeDefinition?: unknown;
   /** Durable host turn ID for the prompt currently being executed. */
   turnId?: string;
+  pluginModelContextEnabled?: boolean;
   thinkingLevel?: SessionThinkingLevel;
   infiniteProviderRetry?: boolean;
   backgroundJobContinuationEnabled?: boolean;
@@ -124,6 +125,10 @@ type RuntimeParams = {
   fastMode?: boolean;
   /** Opt-in TypeSafe classifier credential resolved by Electron main. */
   jevApiKey?: string;
+  /** Set by main only for Agent sessions with computer use switched on. */
+  computerUseEnabled?: boolean;
+  /** Set by main only for Agent sessions with codemode switched on. */
+  codemodeEnabled?: boolean;
   provider: RuntimeProviderConfig;
   commandShell: CommandShellOption;
   pluginTools?: PluginToolDef[];
@@ -254,6 +259,8 @@ async function runtimeFor(
     subagentProviders,
     subagentModelKeys,
     jevApiKey: params.jevApiKey,
+    computerUseEnabled: params.computerUseEnabled === true,
+    codemodeEnabled: params.codemodeEnabled === true,
     projectInstructions: params.projectInstructions,
     customSystemPrompt: params.customSystemPrompt,
     projectMemory: params.projectMemory,
@@ -323,6 +330,11 @@ async function runtimeFor(
   }
   const runtime = new DesktopAgentRuntime({
     host: hostProxy,
+    ...(params.pluginModelContextEnabled === true ? {
+      readPluginModelContext: (input, signal) => signal?.aborted
+        ? Promise.resolve(undefined)
+        : hostProxy.call("plugins.modelContext.read", input, 600),
+    } : {}),
     sessionId,
     mode,
     modeDefinition,
@@ -334,6 +346,8 @@ async function runtimeFor(
     backgroundJobContinuationEnabled: params.backgroundJobContinuationEnabled === true,
     fastMode: params.fastMode === true,
     jevApiKey: params.jevApiKey,
+    computerUseEnabled: config.computerUseEnabled,
+    codemodeEnabled: config.codemodeEnabled,
     history,
     compaction,
     compactionSettings: params.compactionSettings,
@@ -534,8 +548,18 @@ async function handle(method: string, params: any): Promise<unknown> {
       }
       const expectedTurnId = String(params.expectedTurnId ?? "");
       if (method === "agent.steeringContext") return runtime.steeringContext(expectedTurnId);
+      const prompt: RuntimePrompt = {
+        text: String(params.content ?? ""),
+        attachments: Array.isArray(params.attachments) ? params.attachments : undefined,
+        mcpServerIds: parseMcpServerIds(params.mcpServerIds),
+        mcpToolNames: parseMcpToolNames(params.mcpToolNames),
+      };
+      if (prompt.attachments?.some(attachment => attachment.lineRange !== undefined)) {
+        runtime.steeringContext(expectedTurnId);
+        return runtime.steer(await runtime.resolveFileLineReferences(prompt), expectedTurnId, params.message);
+      }
       return runtime.steer(
-        { text: String(params.content ?? ""), attachments: params.attachments, mcpServerIds: parseMcpServerIds(params.mcpServerIds), mcpToolNames: parseMcpToolNames(params.mcpToolNames) },
+        prompt,
         expectedTurnId,
         params.message,
       );

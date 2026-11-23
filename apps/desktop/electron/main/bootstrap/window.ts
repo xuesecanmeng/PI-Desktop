@@ -38,6 +38,7 @@ import {
 } from "../work-panel-window";
 import { readWindowState, writeWindowState } from "../window-preferences";
 import { suppressLinuxFramelessSystemMenu } from "../frameless-system-menu";
+import { installEditableContextMenu } from "../application-menu";
 import { isWindowFullScreen } from "../window-fullscreen";
 import { installWindowsCornerController } from "../window-native-corners";
 import { installWindowsNativeSnap } from "../window-native-snap";
@@ -273,6 +274,7 @@ export async function createWindow({
     },
   });
   const window = windowState.mainWindow;
+  installEditableContextMenu(window);
   const setNativeMinimumSize = (width: number, height: number) => {
     if (window.isMaximized() || isWindowFullScreen(window)) return;
     const minimum = nativeWindowMinimumSize(
