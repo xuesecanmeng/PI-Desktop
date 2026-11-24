@@ -291,6 +291,7 @@ export function Sidebar({
     sidebarModuleVisible(settings?.sidebarModules, id);
   const showPinnedSection = moduleVisible("pinnedSessions");
   const showSessionsSection = moduleVisible("sessions");
+  const showRecentProjectSessions = moduleVisible("recentProjectSessions");
   const showSessionSort = moduleVisible("sessionSort");
   const showNewSession = moduleVisible("newSession");
   const showProjectsSection = moduleVisible("projects");
@@ -1039,14 +1040,14 @@ export function Sidebar({
       .sort(compareSessions),
     [filtered, compareSessions],
   );
-  // Recent sessions: temporary chats plus every session shown under a retained
-  // project, so a project's newest work stays visible while it is folded.
   const recentSessions = useMemo(
     () => selectRecentSessions(
-      [...temporarySessions, ...projectEntries.flatMap((entry) => entry.sessions)],
+      showRecentProjectSessions
+        ? [...temporarySessions, ...projectEntries.flatMap((entry) => entry.sessions)]
+        : temporarySessions,
       pinnedSessionIds,
     ),
-    [temporarySessions, projectEntries, pinnedSessionIds],
+    [temporarySessions, projectEntries, pinnedSessionIds, showRecentProjectSessions],
   );
   const {
     visibleSessions: visibleRecentSessions,

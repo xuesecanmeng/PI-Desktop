@@ -3542,6 +3542,21 @@ PowerShell-launched fixture; activation must not restore the native outline.
   `sidebar-navigation.test.mjs`, `sidebar-pinned-rendering.test.mjs`, and
   `sidebar-project-sessions.test.mjs`.
 
+## E2E-SIDEBAR-recent-project-filter
+
+- **Preconditions**: An isolated app profile with a temporary conversation,
+  retained project conversations, and a pinned conversation.
+- **Steps**: Load another page in Recent. In Settings → Appearance → Sidebar
+  modules, turn off **Show project conversations in Recent** and return to the
+  sidebar. Reload the app, verify the switch stays off, then turn it back on.
+- **Expected**: Recent contains only temporary conversations when the switch is
+  off, including after reload. The Projects and Pinned sections keep their rows.
+  Re-enabling the switch restores project conversations without moving any session.
+- **Specs linked**: `04-ux/06-settings-ia.md` §2 (Appearance) and `04-ux/08-component-spec.md` §6.6.
+- **Acceptance**: C, Quality
+- **Milestone**: Post-M6 desktop shell maintenance
+- **Status**: Automated in `node scripts/e2e-three-column-layout.mjs --recent-project-filter-only`.
+
 ## E2E-LAYOUT-sidebar-settings
 
 - **Preconditions**: Built desktop, isolated host/profile, visible chat sidebar.

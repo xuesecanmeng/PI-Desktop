@@ -1095,6 +1095,7 @@ export const de = {
       pluginMarket: "Plugin-Marktplatz",
       pinnedSessions: "Angeheftete Sitzungen",
       sessions: "Zuletzt",
+      recentProjectSessions: "Projektunterhaltungen unter „Zuletzt“ anzeigen",
       sessionSort: "Sortierschaltfläche",
       newSession: "Schaltfläche „Neue Sitzung“",
       projects: "Projekte",

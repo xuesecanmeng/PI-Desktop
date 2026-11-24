@@ -1102,6 +1102,7 @@ export const ko = {
       pluginMarket: "플러그인 마켓",
       pinnedSessions: "고정된 세션",
       sessions: "최근 세션",
+      recentProjectSessions: "최근 세션에 프로젝트 대화 표시",
       sessionSort: "정렬 버튼",
       newSession: "새 세션 버튼",
       projects: "프로젝트",

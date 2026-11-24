@@ -1092,6 +1092,7 @@ export const ptBR = {
       pluginMarket: "Marketplace de plugins",
       pinnedSessions: "Sessões fixadas",
       sessions: "Recentes",
+      recentProjectSessions: "Mostrar conversas de projetos em Recentes",
       sessionSort: "Botão de ordenar",
       newSession: "Botão de nova sessão",
       projects: "Projetos",

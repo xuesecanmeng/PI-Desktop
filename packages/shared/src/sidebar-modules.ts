@@ -8,8 +8,8 @@ import type {
 } from "./types/settings.js";
 
 /**
- * Every hideable module, grouped as the sidebar renders them. A child lists
- * its parent so a hidden section also hides its toolbar buttons.
+ * Sidebar visibility controls, grouped as the sidebar renders them. A child
+ * lists the section that owns its content or toolbar button.
  */
 export const SIDEBAR_MODULES = [
   { id: "newTask", group: "navigation" },
@@ -17,6 +17,7 @@ export const SIDEBAR_MODULES = [
   { id: "pluginMarket", group: "navigation" },
   { id: "pinnedSessions", group: "sessions" },
   { id: "sessions", group: "sessions" },
+  { id: "recentProjectSessions", group: "sessions", parent: "sessions" },
   { id: "sessionSort", group: "sessions", parent: "sessions" },
   { id: "newSession", group: "sessions", parent: "sessions" },
   { id: "projects", group: "projects" },

@@ -1,11 +1,10 @@
 /**
  * Settings → Appearance → Sidebar modules.
  *
- * One switch per hideable sidebar module, in the order the sidebar renders
- * them. A section's toolbar buttons are nested under it and disabled while the
- * section is off; they keep their stored value, so turning the section back on
- * restores the previous choice. Settings itself has no switch here: hiding it
- * would remove the only visible way back.
+ * Visibility switches follow sidebar order. A section's content and toolbar
+ * switches are nested under it and disabled while it is off. They keep their
+ * stored values. Settings itself has no switch: hiding it would remove the
+ * only visible way back.
  */
 import { useTranslation } from "react-i18next";
 import {

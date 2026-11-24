@@ -1102,6 +1102,7 @@ export const tr = {
       pluginMarket: "Eklenti pazarı",
       pinnedSessions: "Sabitlenmiş oturumlar",
       sessions: "Son oturumlar",
+      recentProjectSessions: "Proje sohbetlerini son oturumlarda göster",
       sessionSort: "Sıralama düğmesi",
       newSession: "Yeni oturum düğmesi",
       projects: "Projeler",

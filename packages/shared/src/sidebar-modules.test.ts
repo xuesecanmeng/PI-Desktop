@@ -31,6 +31,17 @@ describe("sidebar modules", () => {
     expect(sidebarModuleVisible({ projects: false }, "projectNewTask")).toBe(false);
   });
 
+  it("keeps Recent's project conversation preference independent of Projects", () => {
+    const disabled = normalizeSidebarModulePreferences({ recentProjectSessions: false });
+    expect(disabled).toEqual({ recentProjectSessions: false });
+    expect(sidebarModuleVisible(disabled, "recentProjectSessions")).toBe(false);
+    expect(sidebarModuleVisible(disabled, "sessions")).toBe(true);
+    expect(sidebarModuleVisible(disabled, "projects")).toBe(true);
+    expect(sidebarModuleVisible(disabled, "pinnedSessions")).toBe(true);
+    expect(sidebarModuleVisible({ projects: false }, "recentProjectSessions")).toBe(true);
+    expect(sidebarModuleVisible({ sessions: false }, "recentProjectSessions")).toBe(false);
+  });
+
   it("drops unknown keys and non-boolean values when normalizing", () => {
     expect(
       normalizeSidebarModulePreferences({

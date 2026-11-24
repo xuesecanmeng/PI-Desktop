@@ -128,6 +128,21 @@ test("settings sidebar modules hide and restore each sidebar module", async () =
       }
     }
 
+    const recentRows = (html) => rows(
+      html.match(/data-sidebar-session-section="temporary"[\s\S]*?<\/section>/)?.[0] ?? "",
+    );
+    assert.deepEqual(recentRows(defaults), ["loose-row", "project-row"]);
+    assert.match(toggle(defaultCard, label("recentProjectSessions")), /aria-checked="true"/);
+    const temporaryOnly = { sidebarModules: { recentProjectSessions: false } };
+    const temporaryOnlyHtml = renderSidebar(temporaryOnly);
+    assert.deepEqual(recentRows(temporaryOnlyHtml), ["loose-row"]);
+    for (const id of ["project-row", "pinned-in-project"]) {
+      assert.equal(rows(temporaryOnlyHtml).filter((row) => row === id).length, 1);
+    }
+    assert.match(toggle(renderSettings(temporaryOnly), label("recentProjectSessions")), /aria-checked="false"/);
+    const hiddenRecent = { sidebarModules: { sessions: false, recentProjectSessions: false } };
+    assert.match(toggle(renderSettings(hiddenRecent), label("recentProjectSessions")), /aria-checked="false"[^>]*disabled=""/);
+
     // A hidden pinned section returns pins to their own list instead of losing them.
     const unpinnedView = renderSidebar({ sidebarModules: { pinnedSessions: false } });
     const projectGroup =

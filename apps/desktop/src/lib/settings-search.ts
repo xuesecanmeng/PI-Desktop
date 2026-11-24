@@ -106,6 +106,7 @@ export const SETTINGS_NAV: SettingsNavEntry[] = [
       "settings.sidebarModule.pluginMarket",
       "settings.sidebarModule.pinnedSessions",
       "settings.sidebarModule.sessions",
+      "settings.sidebarModule.recentProjectSessions",
       "settings.sidebarModule.sessionSort",
       "settings.sidebarModule.newSession",
       "settings.sidebarModule.projects",

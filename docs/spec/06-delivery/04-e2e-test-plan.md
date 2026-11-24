@@ -224,6 +224,7 @@ identify the platform validation still needed.
 | C / D / Quality — Sidebar row states | E2E-LAYOUT-sidebar-row-states |
 | E / Quality — Browser screenshot timeout recovery | E2E-BROWSER-capture-resize |
 | A / C / Quality — Sidebar material and settings return | E2E-LAYOUT-sidebar-settings |
+| C / Quality — Project conversation visibility in Recent | [E2E-SIDEBAR-recent-project-filter](e2e/ui-shell.md#e2e-sidebar-recent-project-filter) |
 | C / Quality — Destination loading and focus | E2E-087b |
 | A / H / Quality — Renderer process crash recovery | E2E-RUNTIME-renderer-crash-recovery |
 | C / F / Quality — Project folder with chats detaches and deletes safely | E2E-048c |

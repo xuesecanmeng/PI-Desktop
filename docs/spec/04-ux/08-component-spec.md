@@ -1728,14 +1728,15 @@ near-zero duration. A folded group keeps its rows mounted, `aria-hidden`, and
   local view controls rather than host queries.
 - Temporary means **not bound to a project**, not ephemeral storage; these
   sessions survive restart.
-- The Recent sessions section lists every unpinned conversation from the
-  temporary scope and from retained, non-archived projects, newest
-  `updatedAt` first. A project conversation therefore appears both in Recent
-  and in its project group, so it stays visible while that project is folded;
-  a temporary conversation appears only in Recent. Recent opens with seven
-  rows; a trailing Load more button appends ten more per click. Its body is a
-  291px window over ten compact 28px rows, their 1px row gaps, and the 2px
-  label inset; it scrolls internally when more rows are loaded. The Projects list uses the remaining
+- By default, Recent sessions lists visible unpinned conversations from the
+  temporary scope and from retained projects, newest `updatedAt` first.
+  A project conversation can appear in both Recent and its project group,
+  so it stays reachable when the group is folded. Turning off **Show project
+  conversations in Recent** limits that list to temporary conversations before
+  pagination, without changing the Projects or Pinned sections. Recent opens
+  with seven rows; a trailing Load more button appends ten more per click.
+  The list scrolls internally beyond the 291px window for ten compact rows,
+  their gaps, and the label inset. Projects uses the remaining
   sidebar height and scrolls independently; neither region scrolls the footer
   or primary navigation. Both list scrollbars use the same global 6px,
   trackless, transparent-at-rest rule as the conversation and work-panel

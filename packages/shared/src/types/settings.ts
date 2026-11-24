@@ -317,8 +317,8 @@ export type LinkOpenTarget = "workpanel" | "external";
 export type ContextUsageDisplay = "remaining" | "used";
 
 /**
- * Hideable sidebar modules. Child modules (a section's toolbar buttons) only
- * render while their parent section is visible.
+ * Sidebar visibility preferences. Child modules only apply while their parent
+ * section is visible.
  */
 export type SidebarModuleId =
   | "newTask"
@@ -326,6 +326,7 @@ export type SidebarModuleId =
   | "pluginMarket"
   | "pinnedSessions"
   | "sessions"
+  | "recentProjectSessions"
   | "sessionSort"
   | "newSession"
   | "projects"

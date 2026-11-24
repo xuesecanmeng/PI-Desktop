@@ -1095,6 +1095,7 @@ export const es = {
       pluginMarket: "Mercado de plugins",
       pinnedSessions: "Sesiones fijadas",
       sessions: "Recientes",
+      recentProjectSessions: "Mostrar conversaciones de proyectos en Recientes",
       sessionSort: "Botón de ordenar",
       newSession: "Botón de nueva sesión",
       projects: "Proyectos",

@@ -30,6 +30,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { Host } from "./e2e/host.mjs";
 import { checkSidebarProjectMenuPlacement, checkSidebarRowStates } from "./e2e/sidebar-row-states.mjs";
+import { checkRecentProjectFilter } from "./e2e/sidebar-recent-project-filter.mjs";
 import { checkSidebarSettings } from "./e2e/sidebar-settings.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -40,6 +41,7 @@ const electronBin =
     ? join(appDir, "node_modules/electron/dist/electron.exe")
     : join(appDir, "node_modules/.bin/electron");
 const cdpPort = Number(process.env.PI_DESKTOP_LAYOUT_CDP_PORT || 9336);
+const recentProjectFilterOnly = process.argv.includes("--recent-project-filter-only");
 const MAIN_PANE_MIN_WIDTH = 450;
 const MAIN_PANE_REOPEN_TARGET_WIDTH = 460;
 const WORK_PANEL_MIN_WIDTH = 244;
@@ -115,7 +117,10 @@ async function seedSidebarProjects(hostBinary, dataDir, tempDirs) {
   const host = new Host(hostBinary, dataDir);
   try {
     await host.start();
-    await host.call("settings.set", { sidebarSessionTime: true });
+    await host.call("settings.set", {
+      sidebarSessionTime: true,
+      ...(recentProjectFilterOnly ? { language: "en" } : {}),
+    });
     await host.call("workspace.set", { path: alpha });
     const importRow = async (id, title, projectPath, updatedMs) => {
       const result = await host.call("session.import", {
@@ -498,6 +503,14 @@ async function main() {
       () => cdp.evaluate(`!document.querySelector(".startup-splash")`),
       "startup splash cleared",
     );
+    if (recentProjectFilterOnly) {
+      await checkRecentProjectFilter({ cdp, waitFor, seed: sidebarSeed });
+      console.log("PASS E2E-SIDEBAR-recent-project-filter");
+      cleanup();
+      clearTimeout(timeout);
+      process.exit(0);
+    }
+
     await rig(`window.__PI_DESKTOP__.ensureVisualFixtures()`);
     // The seeded workspace already holds more sessions than the capture fixture
     // is willing to add, so activate a seeded one: the shell needs an active
