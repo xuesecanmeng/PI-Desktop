@@ -760,6 +760,8 @@ export type PluginProviderModelContrib = {
    * one of them. Omit to let the runtime pick the first available level.
    */
   defaultThinkingLevel?: string;
+  /** Whether Anthropic Messages requests can replay unsigned thinking blocks. */
+  allowEmptyThinkingSignature?: boolean;
 };
 
 /**
@@ -2343,6 +2345,12 @@ export function validateContributions(
       }
       if (model.defaultThinkingLevel !== undefined && typeof model.defaultThinkingLevel !== "string") {
         return `provider "${provider.id}" model ${modelId} defaultThinkingLevel must be a string`;
+      }
+      if (
+        model.allowEmptyThinkingSignature !== undefined &&
+        typeof model.allowEmptyThinkingSignature !== "boolean"
+      ) {
+        return `provider "${provider.id}" model ${modelId} allowEmptyThinkingSignature must be a boolean`;
       }
     }
   }

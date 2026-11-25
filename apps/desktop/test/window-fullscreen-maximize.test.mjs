@@ -16,6 +16,7 @@ const { isWindowFullScreen, setWindowFullScreen } = await import(
 const { maximizedBoundsExceedWorkArea, maximizedBoundsForWorkArea } = await import(
   "../electron/main/work-panel-window.ts"
 );
+const { planMaximizeToggle } = await import("../electron/main/window-maximize.ts");
 const { readMainSource } = await import("./helpers/source-contracts.mjs");
 const lifecycleSource = await readMainSource();
 const menuActionSource = lifecycleSource.slice(
@@ -28,6 +29,8 @@ function nativeMenuAction(window, systemVersion, { platform = "win32", mainWindo
   const execute = vm.runInNewContext(stripTypeScriptTypes(`${menuActionSource}\nexecuteNativeMenuAction;`), {
     state: { mainWindow },
     process: { platform, getSystemVersion: () => systemVersion },
+    planMaximizeToggle,
+    screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }) },
     isWindowFullScreen,
     setWindowFullScreen,
     setImmediate: (callback) => deferred.push(callback),
@@ -45,6 +48,7 @@ function makeWindow(nativeRestoreState = true) {
   let fullScreen = false;
   let restoreMaximized = false;
   Object.assign(window, {
+    getBounds: () => ({ x: 0, y: 0, width: 1200, height: 800 }),
     isDestroyed: () => false,
     isMaximized: () => maximized,
     isFullScreen: () => fullScreen,

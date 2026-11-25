@@ -38,6 +38,9 @@ function fullscreenEvents() {
     IPC: { event: { windowFullScreen: "fullscreen", windowMaximized: "maximized" } },
     isLiveWindow: () => !destroyed,
     isWindowFullScreen,
+    // The independently tested settled resync is not part of this event probe.
+    installWindowStateSync: () => {},
+    windowBoundsSettleMs: 250,
     setImmediate: (callback) => deferred.push(callback),
     scheduleWorkPanelReservation: () => {},
     windowMinWidth: 800,

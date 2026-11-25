@@ -11,11 +11,14 @@ import {
   normalizeContext,
   toToolDeclaration,
   type AssistantMessage,
+  type Message,
+  type Models,
 } from "@earendil-works/pi-ai";
 import { applyMessageUpdate, deltaStreamPayloadFits, formatSessionMessage, type SessionMessageOrigin } from "@pi-desktop/shared";
 import { restoreAssistantProviderReplay } from "./assistant-provider-replay.js";
 import { estimateContextTokens as estimateTranscriptTokens } from "@earendil-works/pi-ai/utils/estimate";
 import { buildSessionContext } from "./session-context.js";
+import { textFromContent } from "./pi-runtime-messages.js";
 import { estimateContextTokens as estimateAgentContextTokens, estimateTokens } from "./pi-runtime-estimates.js";
 import {
   COMPACTION_FALLBACK_MARKER,
@@ -8414,6 +8417,103 @@ describe("DesktopAgentRuntime per-turn context protection", () => {
     await runtime.dispose();
   });
 
+  it("continues after active-turn compaction with the checkpoint ahead of newer steering", async () => {
+    const goal = "Set up the empty project, then verify it.";
+    const summary = "Setup is complete. Verify the homepage.";
+    const correction = "Verify the checkout page first.";
+    const turnId = "active-compaction";
+    const requests: Message[][] = [];
+    const timeline: string[] = [];
+    const host = {
+      call: vi.fn(async (method: string) => {
+        if (method === "tools.fileBatchCapabilities") return { version: 1, supported: false };
+        if (method === "tools.execute") {
+          timeline.push("tool result");
+          return { ok: true, content: "Fixture result." };
+        }
+        if (method === "session.appendCompaction") timeline.push("checkpoint");
+        return undefined;
+      }),
+    };
+    const runtime = createRuntime({
+      compactionStrategy: "summary",
+      thinkingLevel: "off",
+      provider: {
+        id: "compaction-fixture",
+        name: "Compaction fixture",
+        baseUrl: "https://compaction-fixture.invalid/v1",
+        modelId: "compaction-fixture-model",
+        apiKey: "fixture-only",
+        apiStyle: "responses",
+        supportsReasoning: false,
+        supportedThinkingLevels: ["off"],
+        modelConfig: {
+          source: "generic", name: "Compaction fixture", baseUrl: "https://compaction-fixture.invalid/v1",
+          contextWindow: 100_000, maxTokens: 8_192, reasoning: false, input: ["text"],
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+        },
+      },
+      host,
+    });
+    const models: Pick<Models, "completeSimple" | "streamSimple"> = {
+      async completeSimple() {
+        timeline.push("summary");
+        const steering = runtime.steer({ text: correction }, turnId, {
+          id: "compaction-steering", role: "user", content: correction,
+          createdAt: new Date().toISOString(), steering: true,
+        });
+        expect(steering.accepted).toBe(true);
+        return { ...assistant, content: [{ type: "text", text: summary }], stopReason: "stop" };
+      },
+      streamSimple(model, context) {
+        const firstRequest = requests.length === 0;
+        requests.push([...context.messages]);
+        timeline.push("provider request");
+        const reason = firstRequest ? "toolUse" : "stop";
+        const input = firstRequest ? 80_000 : 1_000;
+        const reply: AssistantMessage = {
+          ...assistant,
+          api: model.api,
+          provider: model.provider,
+          model: model.id,
+          timestamp: Date.now(),
+          content: firstRequest
+            ? [{ type: "toolCall", id: "compaction-read", name: "Read", arguments: { path: "index.html" } }]
+            : [{ type: "text", text: "Verified." }],
+          stopReason: reason,
+          usage: { ...assistant.usage, input, output: 10, totalTokens: input + 10 },
+        };
+        const stream = createAssistantMessageEventStream();
+        queueMicrotask(() => {
+          stream.push({ type: "start", partial: reply });
+          stream.push({ type: "done", reason, message: reply });
+          stream.end(reply);
+        });
+        return stream;
+      },
+    };
+    const providerBoundary = runtime as unknown as { models: typeof models };
+    providerBoundary.models = models;
+
+    try {
+      await runtime.prompt(goal, "compaction-goal", turnId);
+
+      expect(timeline).toEqual([
+        "provider request", "tool result", "summary", "checkpoint", "provider request",
+      ]);
+      const resumedConversation = requests[1]
+        ?.filter((message) => message.role !== "system")
+        .map((message) => ({ role: message.role, text: textFromContent(message.content) }));
+      expect(resumedConversation).toEqual([
+        { role: "user", text: goal },
+        { role: "user", text: expect.stringContaining(summary) },
+        { role: "user", text: correction },
+      ]);
+    } finally {
+      await runtime.dispose();
+    }
+  });
+
   it("keeps only user messages in the model context past a boundary", async () => {
     const runtime = createRuntime();
     const toolAssistant = {
@@ -8504,8 +8604,8 @@ describe("DesktopAgentRuntime per-turn context protection", () => {
       (runtime as any).entriesWithCompaction(checkpoint),
     ).messages;
     expect(compacted.map((message: any) => message.role)).toEqual([
-      "compactionSummary",
       "user",
+      "compactionSummary",
     ]);
     // No assistant message means no toolCall block, so no orphaned tool call can
     // reach a provider.
@@ -10255,6 +10355,7 @@ describe("DesktopAgentRuntime subagents", () => {
     expect(names).toContain("Read");
     expect(names).not.toContain("Task");
     expect(names).not.toContain("TaskWait");
+    expect(names).not.toContain("TaskSend");
     expect(names).not.toContain("ToolSearch");
     expect(names).not.toContain("new_context");
     expect(names).not.toContain("asktool");
@@ -10440,7 +10541,7 @@ describe("DesktopAgentRuntime subagents", () => {
       await runtime.prompt("A new turn.");
       resolveGrant({ ...provider, modelId: "new-model", modelConfig: undefined });
       const expired = await pending;
-      expect(expired.details.error).toContain("not available for delegation");
+      expect(expired.details.error).toContain("parent turn ended");
       host.call.mockRejectedValue(new Error("model is not enabled for delegation"));
       const denied = await taskTool(runtime).execute("revoked", { agent: "explorer", task: "Search.", model: "new/new-model" });
       expect(denied.details.error).toContain("not available for delegation");
@@ -10599,7 +10700,7 @@ describe("DesktopAgentRuntime subagents", () => {
     expect((runtime as any).subagentProvider(explorer).modelId).toBe("local-model");
     expect((runtime as any).subagentProvider(pinned).modelId).toBe("remote-model");
 
-    const readOnly = ((runtime as any).subagentGuidance(explorer) as string[]).join(
+    const readOnly = ((runtime as any).subagentGuidance(explorer.tools) as string[]).join(
       "\n\n",
     );
     expect(readOnly).toContain("prefer Read, Grep, and Glob");
@@ -10610,7 +10711,7 @@ describe("DesktopAgentRuntime subagents", () => {
     expect(readOnly).not.toContain("use Edit for one small unique replacement");
     expect(readOnly).toContain("Use project rules.");
 
-    const withShell = ((runtime as any).subagentGuidance(pinned) as string[]).join(
+    const withShell = ((runtime as any).subagentGuidance(pinned.tools) as string[]).join(
       "\n\n",
     );
     expect(withShell).toContain("bash");
@@ -11043,6 +11144,7 @@ describe("DesktopAgentRuntime subagents", () => {
   it("converges through TaskWait with reports and statuses", async () => {
     const runtime = createRuntime({ subagents: [explorer] });
     subagentRuns.calls.length = 0;
+    subagentRuns.deferred = false;
     subagentRuns.result = {
       agentName: "explorer",
       status: "failed",
@@ -11719,7 +11821,7 @@ describe("DesktopAgentRuntime subagents", () => {
       source: "builtin",
     };
     const host = {
-      call: vi.fn((method: string) => {
+      call: vi.fn((method: string, _params?: unknown) => {
         if (method === "project.instructions.resolve") {
           return Promise.resolve(undefined);
         }
@@ -11747,7 +11849,8 @@ describe("DesktopAgentRuntime subagents", () => {
       "tools.execute",
       expect.objectContaining({ permissionScope: "accept-edits" }),
     );
-    expect((runtime as any).delegatePermissionScopes.has("read-1")).toBe(false);
+    await runtimeTool(runtime, "Read").execute("read-1", { path: "src/app.ts" });
+    expect(host.call.mock.lastCall?.[1]).not.toHaveProperty("permissionScope");
 
     // Definitions without a permission stay unwrapped: the delegate's tools
     // are the catalog's own tools, so their RPC carries no scope.
@@ -15139,7 +15242,8 @@ describe("isolated-session subagent worktrees (ADR 0329)", () => {
     expect(calls(host, "tools.execute").at(-1)).toEqual(
       expect.objectContaining({ delegationId }),
     );
-    expect((runtime as any).delegateWorktrees.size).toBe(0);
+    await tool(runtime, "Write").execute("write-1", { path: "a.txt", content: "parent" });
+    expect(calls(host, "tools.execute").at(-1)).not.toHaveProperty("delegationId");
 
     expect(calls(host, "worktree.delegate.settle")).toEqual([
       { sessionId: "session-1", delegationId, merge: true },

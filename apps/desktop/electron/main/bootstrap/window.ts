@@ -52,6 +52,7 @@ import {
   mainWindowBackgroundOptions,
 } from "../window-background";
 import { recoverRendererAfterGone } from "../renderer-recovery";
+import { installWindowStateSync } from "../window-state-sync";
 
 function windowsIconPath(): string | undefined {
   if (process.platform !== "win32") return undefined;
@@ -693,6 +694,7 @@ export async function createWindow({
       maximized: window.isMaximized(),
     });
   };
+  installWindowStateSync(window, sendMaximized, windowBoundsSettleMs);
 
   // After a restore/unmaximize (or leaving fullscreen) the OS puts the window
   // back to its normal bounds. Those bounds can sit outside the current work
@@ -719,16 +721,12 @@ export async function createWindow({
     windowState.workPanelBaseBounds = { ...appliedBounds };
     windowState.workPanelLastAppliedBounds = { ...appliedBounds };
   };
-  // Publish native zoom/maximize to custom window controls and to the macOS
-  // caption lock, which keeps double-click restore available without dragging.
-  window.on("maximize", sendMaximized);
   if (process.platform !== "darwin") {
     // Native-runner E2E fixture: establish the initial native state before
     // the renderer mounts, then let WindowControls query it through IPC.
     if (process.env.PI_DESKTOP_START_MAXIMIZED === "1") window.maximize();
   }
   window.on("unmaximize", () => {
-    sendMaximized();
     refitWindowToWorkArea();
     scheduleWorkPanelReservation();
   });
