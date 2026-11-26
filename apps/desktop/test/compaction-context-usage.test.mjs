@@ -5,10 +5,7 @@ import test from "node:test";
 register(new URL("./helpers/ts-import-hooks.mjs", import.meta.url));
 const { contextCompactionMark } = await import("../../../packages/shared/src/context-compaction.ts");
 const { latestTurnContextInspector } = await import("../src/lib/latest-turn-context.ts");
-const { calculateContextUsage } = await import("../src/lib/context-usage.ts");
-const composerContextUsage = inspector => calculateContextUsage(
-  inspector.usage, inspector.contextWindow, inspector.estimatedOccupancyTokens,
-);
+const { composerContextUsage } = await import("../src/lib/context-usage.ts");
 
 // The last request before /compact filled most of a 100k window.
 const usage = { inputTokens: 80_000, outputTokens: 2_000, totalTokens: 82_000 };
@@ -43,7 +40,7 @@ test("the composer reflects a finished compaction before the next request (#2015
   assert.equal(composerContextUsage(before).usedPercent, 82);
 
   const after = inspect(messages, [mark("a1", { contextTokens: 12_000 })]);
-  assert.equal(after.estimatedOccupancyTokens, 12_000);
+  assert.equal(after.compactedContextTokens, 12_000);
   assert.equal(composerContextUsage(after).usedPercent, 12);
   // The provider breakdown still describes the last real request.
   assert.equal(after.usage, usage);
@@ -56,21 +53,15 @@ for (const status of ["error", "aborted"]) {
       message("reply", "assistant", { status, providerId: "p", modelId: "m", usage }),
     ];
     // The runtime omits this reply from model history, so its checkpoint covers the prompt.
-    const record = {
+    const checkpoint = contextCompactionMark({
       id: "checkpoint", throughMessageId: "prompt", summary: "Earlier work",
       tokensBefore: 82_000, details: { contextTokens: 12_000 },
       createdAt: "2026-10-31T00:01:00.000Z",
-    };
-    const checkpoint = contextCompactionMark(record);
+    });
     assert.equal(composerContextUsage(inspect(messages, [])).usedPercent, 82);
     const after = inspect(messages, [checkpoint]);
     assert.equal(composerContextUsage(after).usedPercent, 12);
     assert.equal(after.usage, usage);
-
-    const localCheckpoint = contextCompactionMark({ ...record, tokensAfter: 8_000 });
-    const local = inspect(messages, [localCheckpoint]);
-    assert.equal(composerContextUsage(local).usedTokens, 8_000);
-    assert.equal(local.usage, usage);
 
     const nextUsage = { inputTokens: 15_000, outputTokens: 1_000, totalTokens: 16_000 };
     const later = message("next", "assistant", {
@@ -78,8 +69,8 @@ for (const status of ["error", "aborted"]) {
       createdAt: "2026-10-31T00:02:00.000Z",
     });
     assert.equal(composerContextUsage(inspect([...messages, later], [checkpoint])).usedPercent, 16);
-    assert.equal(inspect(messages.slice(1), [checkpoint]).estimatedOccupancyTokens, undefined);
-    assert.equal(inspect(messages, [mark("prompt", { contextTokens: 12_000 })]).estimatedOccupancyTokens, undefined);
+    assert.equal(inspect(messages.slice(1), [checkpoint]).compactedContextTokens, undefined);
+    assert.equal(inspect(messages, [mark("prompt", { contextTokens: 12_000 })]).compactedContextTokens, undefined);
   });
 }
 
@@ -92,7 +83,7 @@ test("a request after the compaction reports real usage again", () => {
     message("a2", "assistant", { providerId: "p", modelId: "m", usage: nextUsage }),
   ];
   const inspector = inspect(messages, [mark("a1", { contextTokens: 12_000 })]);
-  assert.equal(inspector.estimatedOccupancyTokens, undefined);
+  assert.equal(inspector.compactedContextTokens, undefined);
   assert.equal(composerContextUsage(inspector).usedPercent, 16);
 });
 
@@ -102,7 +93,7 @@ test("checkpoints without an estimate keep the previous behavior", () => {
     message("a1", "assistant", { providerId: "p", modelId: "m", usage }),
   ];
   const inspector = inspect(messages, [mark("a1")]);
-  assert.equal(inspector.estimatedOccupancyTokens, undefined);
+  assert.equal(inspector.compactedContextTokens, undefined);
   assert.equal(composerContextUsage(inspector).usedPercent, 82);
 });
 
@@ -112,7 +103,7 @@ test("a compaction anchored on a message the transcript does not hold is ignored
     message("a1", "assistant", { providerId: "p", modelId: "m", usage }),
   ];
   const inspector = inspect(messages, [mark("missing", { contextTokens: 12_000 })]);
-  assert.equal(inspector.estimatedOccupancyTokens, undefined);
+  assert.equal(inspector.compactedContextTokens, undefined);
 });
 
 test("compacted context uses the checkpoint model after the historical model is retired (#2164)", () => {
@@ -124,21 +115,6 @@ test("compacted context uses the checkpoint model after the historical model is 
   assert.equal(inspector.contextWindow, 1_000_000);
   assert.equal(composerContextUsage(inspector).usedPercent, 2);
   assert.equal(inspector.usage, historicalUsage);
-});
-
-test("local checkpoint estimates use the rebuilt model window and yield to a newer request", () => {
-  const messages = [message("a1", "assistant", { providerId: "p", modelId: "m", usage })];
-  const configured = [{ id: "p", models: [{ id: "m", contextWindow: 100_000 }, { id: "current", contextWindow: 1_000_000 }] }];
-  const checkpoint = mark("a1", { tokensAfter: 20_619, contextTokens: 30_000, providerId: "p", modelId: "current" });
-  const inspector = latestTurnContextInspector(messages, {}, configured, [checkpoint]);
-  assert.equal(inspector.estimatedOccupancyTokens, 20_619);
-  assert.equal(inspector.contextWindow, 1_000_000);
-  assert.equal(composerContextUsage(inspector).usedPercent, 2);
-  const next = latestTurnContextInspector([
-    ...messages, message("a2", "assistant", { providerId: "p", modelId: "m", usage }),
-  ], {}, configured, [checkpoint]);
-  assert.equal(next.estimatedOccupancyTokens, undefined);
-  assert.equal(next.contextWindow, 100_000);
 });
 
 test("legacy compactions can use the current exact model while request usage keeps its model", () => {

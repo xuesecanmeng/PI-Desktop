@@ -8223,10 +8223,11 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     ) {
       return "oversized";
     }
-    // Keep both checkpoint formats readable by existing installations.
+    // The composer would otherwise keep showing the last pre-compaction
+    // request's usage until another request reports one (#2015). The estimate
+    // rides in the opaque details so it survives a reload like the generation.
     checkpoint = {
       ...checkpoint,
-      tokensAfter: compactedBudget.tokens,
       details: {
         ...(isRecord(checkpoint.details) ? checkpoint.details : {}),
         contextTokens: compactedBudget.tokens,

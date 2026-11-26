@@ -19,8 +19,11 @@ export type LatestTurnContextInspector = {
   responseDurationMs?: number;
   responseOutputTokens?: number;
   responseOutputEstimated: boolean;
-  /** The newest checkpoint's full request estimate, until newer real usage. */
-  estimatedOccupancyTokens?: number;
+  /**
+   * Estimated context after the newest compaction, present only while no
+   * request after that compaction has reported usage (#2015).
+   */
+  compactedContextTokens?: number;
 };
 
 const inspectors = new WeakMap<object, LatestTurnContextInspector>();
@@ -71,17 +74,10 @@ export function latestTurnContextInspector(
       snapshot.positions.has(compaction.throughMessageId) &&
       Date.parse(reply.createdAt) < Date.parse(compaction.createdAt);
   }
-  const localEstimate = compaction?.tokensAfter;
-  const estimate =
-    localEstimate !== undefined && Number.isFinite(localEstimate) && localEstimate >= 0
-      ? localEstimate
-      : compaction?.contextTokens;
-  const estimatedOccupancyTokens =
-    usagePredatesCompaction && estimate !== undefined && Number.isFinite(estimate) && estimate >= 0
-      ? Math.round(estimate)
-      : undefined;
-
-  const windowModel = estimatedOccupancyTokens !== undefined
+  const compactedContextTokens = usagePredatesCompaction
+    ? compaction?.contextTokens
+    : undefined;
+  const windowModel = compactedContextTokens !== undefined
     ? compaction?.providerId && compaction.modelId
       ? compaction
       : currentModel?.providerId && currentModel.modelId
@@ -113,7 +109,7 @@ export function latestTurnContextInspector(
     responseDurationMs: latestTurn?.responseDurationMs,
     responseOutputTokens: latestTurn?.responseOutputTokens,
     responseOutputEstimated: latestTurn?.responseOutputEstimated ?? false,
-    estimatedOccupancyTokens,
+    ...(compactedContextTokens !== undefined ? { compactedContextTokens } : {}),
   };
   const { owner } = snapshot;
   const previous = inspectors.get(owner);
@@ -121,10 +117,10 @@ export function latestTurnContextInspector(
     sameUsage(previous.turnUsage, result.turnUsage) &&
     previous.contextWindow === result.contextWindow &&
     previous.contextWindowEstimated === result.contextWindowEstimated &&
+    previous.compactedContextTokens === result.compactedContextTokens &&
     previous.responseDurationMs === result.responseDurationMs &&
     previous.responseOutputTokens === result.responseOutputTokens &&
     previous.responseOutputEstimated === result.responseOutputEstimated &&
-    previous.estimatedOccupancyTokens === result.estimatedOccupancyTokens &&
     previous.tools.length === result.tools.length &&
     previous.tools.every((tool, index) => tool === result.tools[index])
   ) return previous;

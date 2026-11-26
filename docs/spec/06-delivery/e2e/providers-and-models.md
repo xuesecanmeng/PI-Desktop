@@ -1849,24 +1849,6 @@ with only Host API controlled. Running-turn configuration remains queued.
   §10, `08-meta/decisions-log.md` (D270 refines D237/D240)
 - **Acceptance**: B (model config), Quality
 
-## E2E-PROVIDER-codex-gpt-62-cacheable-prompt
-
-- **Preconditions:** Production Desktop Codex binding on Pi 1.5.2 with a
-  synthetic account and controlled provider responses.
-- **Steps:** Send two turns to GPT-6.2 Sol and Astra over SSE. Continue Sol over
-  WebSocket with the same system prompt, then change it. Compare an older Codex
-  model and a custom Responses endpoint.
-- **Expected:** On the official Codex route, the prompt moves from top-level
-  `instructions` to exactly one leading `developer` message, after any initial
-  native tool declaration. The session cache key and history are unchanged;
-  deliberate payload-hook overrides are respected. WebSocket continuation sends
-  only the delta for the same prefix and full input after the prompt changes.
-  Other models and endpoints keep their original payloads.
-- **Specs:** [Provider and model system](../../03-runtime/11-provider-model-system.md).
-- **Acceptance:** C (conversation and stream), Quality. **Milestone:** Maintenance.
-- **Status:** Offline wire coverage in `codex-prompt-cache.test.ts`. This does
-  not establish live cache hits; measuring those requires an authorized account.
-
 ## E2E-163: Advanced model settings own the default thinking level and attachment capabilities
 
 - **Preconditions**: One AI service with discoverable models, including a

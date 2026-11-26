@@ -155,12 +155,9 @@ export type ContextUsage = {
 export function calculateContextUsage(
   usage: MessageUsage,
   contextWindow: number,
-  estimatedOccupancyTokens?: number,
 ): ContextUsage {
   const safeWindow = positiveTokenCount(contextWindow) || DEFAULT_CONTEXT_WINDOW;
-  const usedTokens = estimatedOccupancyTokens !== undefined && Number.isFinite(estimatedOccupancyTokens)
-    ? positiveTokenCount(estimatedOccupancyTokens)
-    : contextOccupancyTokens(usage);
+  const usedTokens = contextOccupancyTokens(usage);
   const usedRatio = Math.min(1, usedTokens / safeWindow);
   const remainingRatio = 1 - usedRatio;
   const usedPercent = Math.round(usedRatio * 100);
@@ -173,6 +170,25 @@ export function calculateContextUsage(
     usedPercent,
     remainingPercent: 100 - usedPercent,
   };
+}
+
+/**
+ * Context occupancy for the composer ring. After a compaction and before the
+ * next request reports usage, the checkpoint's estimate replaces the last
+ * request's figure, which no longer describes the context (#2015).
+ */
+export function composerContextUsage(inspector: {
+  usage: MessageUsage;
+  contextWindow: number;
+  compactedContextTokens?: number;
+}): ContextUsage {
+  const tokens = inspector.compactedContextTokens;
+  return calculateContextUsage(
+    tokens !== undefined
+      ? { inputTokens: tokens, outputTokens: 0, totalTokens: tokens }
+      : inspector.usage,
+    inspector.contextWindow,
+  );
 }
 
 /**

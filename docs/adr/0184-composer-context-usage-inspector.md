@@ -1,6 +1,6 @@
 # ADR 0184: Dock the context usage inspector in the composer toolbar
 
-- Status: Accepted (amended by D355 / ADR 0193, including its post-compaction amendment)
+- Status: Accepted (amended by D355 / ADR 0193)
 - Date: 2026-09-08
 - Related: D103, D184, D244, D297, D347, D355, ADR 0047, ADR 0103, E2E-060d, US-UI-61
 
@@ -12,20 +12,18 @@ scrolled.
 
 ## Decision
 
-One inspector renders immediately left of the model × reasoning chip in the
-composer toolbar, hidden until the active session has parent usage. Its ring and
-heading follow the used/remaining display preference. The trigger omits the
-redundant `Context` label, opens by click or keyboard, and controls a
-viewport-aware body portal that dismisses on outside click or Escape. The
-compact popover has a floating-layer edge and no inner section rules (D297).
-
-D355 gives the inspector last-request token figures and visual-turn speed and
-tool totals. A later stream without usage or a delegate's usage cannot take over
-the ring; compaction splits overflow retries rather than summing both attempts.
-The original move changed only the renderer. The [post-compaction amendment](0193-last-request-context-occupancy.md#post-compaction-amendment-2026-10-23)
-allows checkpoint metadata to update capacity without changing provider usage.
-Assistant meta keeps its optional model badge and usage-less throughput fallback,
-but no longer hosts the inspector.
+One inspector renders in the composer right toolbar, immediately left of the combined
+model × reasoning chip, hidden until the session has usage, replacing the per-row copy. It
+keeps the D355 data contract — remaining capacity, used/window counts, turn total, and
+exact provider input/output/cache/reasoning/hit-rate describe the newest usage-bearing
+assistant message, while completed-turn speed and the aggregate tool summary describe
+that visual turn, delegate usage never drives the ring, and compaction marks split
+overflow-retry turns — and keeps the click and keyboard trigger, capacity ring,
+viewport-aware body portal, outside-click dismissal, Escape handling, and the compact
+summary with a floating-layer edge and no inner section rules (D297). Assistant meta keeps
+the optional model badge and the usage-less throughput fallback and no longer hosts the
+inspector, and the change is renderer only: no protocol, storage, runtime accounting, or
+model metadata change.
 
 ## Consequences
 

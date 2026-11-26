@@ -15,6 +15,8 @@ export const trEntries: ChangelogEntry[] = [
       "İngilizce bir sözcükle başlayan Farsça, Arapça ve diğer sağdan sola paragraflar artık doğru yönde görüntülenir.",
       "Dosya Yöneticisi eklentisi 0.13.0, satır içi Markdown görsellerini güvenle gösterir ve tabloları salt okunur önizler.",
       "Düzeltildi: geçmişten yüklenen eski yanıtlardan dallanma, bir tarafta kayıt silindikten sonra sürekli başarısız olan yapılandırma eşitleme, Ayarlar'da kırpılan model adları, sohbet Aramasını örten çalışma paneli düğmesi ve bazı Responses uç noktalarının reddettiği araç tanımları.",
+      "İleti alanında satır sonları artık fazladan boş satır veya görünmez karakter eklemiyor. Geri al, silinen son boş satırı geri getiriyor.",
+      "/ menüsünden seçilen beceriler ileti alanında ayrı etiketler olarak görünür.",
       "Modlar ayarlarında yerleşik rolleri ve becerileri düzenleyin, özel ajan rollerini düzenleyin ve devredilen işleri rolün ihtiyaç duyduğu araç ve dosyalarla sınırlayın.",
       "Etkin alt ajanları isteğe bağlı olarak Composer'ın üzerinde izleyin; koordinatör ajanı durdurmadan birini veya tümünü durdurun.",
       "Uzun süren Bash komutları ilk beklemeden sonra kontrolü geri verir ve arka planda çalışmayı sürdürür; isteğe bağlı olarak sonucu bildirip boşta olan bir sohbeti devam ettirebilir.",

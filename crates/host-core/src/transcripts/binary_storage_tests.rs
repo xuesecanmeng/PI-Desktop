@@ -179,7 +179,6 @@ fn revisions_checkpoints_compactions_and_indexed_reads_restore_complete_images()
         first_kept_message_id: None,
         through_message_id: record.id.clone(),
         tokens_before: 100,
-        tokens_after: None,
         usage: None,
         retained_tail: Some(json!([record.blocks.clone()])),
         details: None,

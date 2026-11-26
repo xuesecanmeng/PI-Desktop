@@ -29,23 +29,20 @@ destination pane's own, and two-stage progressive hydration ran on every switch.
    explicitly not `display: none`, which destroys the layout box that holds
    `scrollTop`.
 4. `messages` remains the live projection of the store-active session, and a
-   bounded `retainedTranscripts` record gives every inactive pane its own snapshot,
-   so no pane renders another session's rows.
-5. A warm switch immediately reveals the retained pane without a dim, skeleton,
-   or remount. Revalidation stitches the bounded durable page between any older
-   live rows and the in-flight or unflushed tail, preserving the newest turn in
-   the trailing window (D317, D324). Live provenance clears only when the page
-   covers every live row.
+   bounded `retainedTranscripts` record gives every pane its own snapshot, so no
+   pane renders another session's rows.
+5. A warm switch reveals the destination pane immediately from retained content,
+   with no dim, skeleton, or remount, and the revalidated transcript lands in the
+   same pane afterwards without a visible change. For a running session, or a
+   completed reply the durable page has not caught up to, revalidation stitches
+   the bounded durable page onto the live snapshot in chronological order.
 6. A cold switch keeps the currently visible pane showing its own session until
-   the destination commits, marked only by the thin progress track.
-7. DOM retention is per pane; reading retention is per session. Runtime bookmarks
-   keep the message id, viewport offset, window budget, and disclosure choices
-   through pane eviction and project switches, without keeping message bodies or
-   DOM. An already loaded anchor keeps its continuous range, including the latest
-   tail and live updates, through revalidation; only a missing anchor needs a
-   bounded history read. First visits start at the newest turn. Input, explicit
-   navigation, or a new turn cancels restoration; deletion or restart releases
-   the bookmark.
+   the destination commits, marked only by the thin progress track; the opacity
+   dim is removed entirely.
+7. DOM retention is per pane, reading retention is per session. Runtime
+   bookmarks keep a message id, viewport offset, window budget, and disclosure
+   choices independently of eviction or project switches, hold no message bodies
+   or DOM, and are released on session deletion or renderer and app restart.
 8. First-commit hydration is per pane and local, so the cross-session spacer, its
    rAF expansion, and its re-anchor are deleted, while ADR 0130's trailing window,
    two-stage escalation, and prepend anchor stay inside a pane.

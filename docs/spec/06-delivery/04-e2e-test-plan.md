@@ -220,7 +220,6 @@ identify the platform validation still needed.
 | B / E / Security — Local environment-file tools and denylist | [E2E-234](e2e/tools-and-workspace.md#e2e-234-workspace-security-denylist-and-ignore-layers) |
 | A / F / Quality — Native Windows fullscreen, corners, and snap | [E2E-167](e2e/ui-shell.md#e2e-167-window-edge-resize-stays-smooth-and-persists-the-settled-bounds) |
 | B / C / F / Quality — Recent selections and per-session thinking | [E2E-MODEL-recent-session-configuration](e2e/providers-and-models.md#e2e-model-recent-session-configuration-composer-recent-chat-models) |
-| C / F / Quality — Context ring refresh after compaction | [E2E-COMPACTION-occupancy](e2e/conversation.md#e2e-compaction-occupancy-refresh-the-composer-ring-after-compaction) |
 | C / D / F / Security / Quality — Explicit file links and native destinations | [E2E-CHAT-explicit-file-links-and-native-windows-destinations](e2e/conversation.md#e2e-chat-explicit-file-links-and-native-windows-destinations), [E2E-FILE-opening-preferences-and-directories](e2e/conversation.md#e2e-file-opening-preferences-and-directories) |
 | C / E / Security / Quality — Gemini work setup | E2E-LIVE-VOICE-gemini-work-schema |
 | C / Quality — Continue after malformed tool output | E2E-RUNTIME-malformed-tool-call-continue-recovery |
@@ -243,7 +242,6 @@ identify the platform validation still needed.
 | C / F / Quality — Project folder with chats detaches and deletes safely | E2E-048c |
 | B / F / Security — Provider copy | E2E-PROVIDER-copy-config-without-credentials |
 | C / Quality — Self-hosted endpoint receives the session id | E2E-PROVIDER-custom-endpoint-session-identity |
-| C / Quality — Cacheable GPT-6.2 Codex system prompt | [E2E-PROVIDER-codex-gpt-62-cacheable-prompt](e2e/providers-and-models.md#e2e-provider-codex-gpt-62-cacheable-prompt) |
 | B / F / Quality — Selected model order | E2E-MODEL-selected-order-persists |
 | E / F / Quality — MCP server timeout override | E2E-261 |
 | A — App startup | E2E-001, E2E-002, E2E-003, E2E-004, E2E-067, E2E-076, E2E-079, E2E-092, E2E-097, E2E-143, E2E-150, E2E-168, E2E-204 |
@@ -316,7 +314,7 @@ identify the platform validation still needed.
 
 | Milestone | Scenarios |
 |---|---|
-| Maintenance | E2E-PROVIDER-codex-gpt-62-cacheable-prompt, E2E-MODEL-recent-session-configuration, E2E-COMPACTION-occupancy, E2E-CHAT-explicit-file-links-and-native-windows-destinations, E2E-FILE-opening-preferences-and-directories, E2E-INTEGRATION-0210-session-task-dock |
+| Maintenance | E2E-MODEL-recent-session-configuration, E2E-CHAT-explicit-file-links-and-native-windows-destinations, E2E-FILE-opening-preferences-and-directories, E2E-INTEGRATION-0210-session-task-dock |
 | Private maintenance | E2E-private-develop-version, E2E-UPDATE-develop-build-pinning, E2E-private-command-proxy, E2E-234 (environment files) |
 | Post-MVP experimental interaction maintenance | E2E-LIVE-VOICE-four-stage-ui |
 | M1 | E2E-001, E2E-002, E2E-003, E2E-028, E2E-029 |

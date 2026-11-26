@@ -25,6 +25,7 @@ import {
 } from "@earendil-works/pi-ai/api/github-copilot-headers";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 import { openAIResponsesApi } from "@earendil-works/pi-ai/api/openai-responses.lazy";
+import { openAICodexResponsesApi } from "@earendil-works/pi-ai/api/openai-codex-responses.lazy";
 import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
 import { googleGenerativeAIApi } from "@earendil-works/pi-ai/api/google-generative-ai.lazy";
 import { piMessagesApi } from "@earendil-works/pi-ai/api/pi-messages.lazy";
@@ -41,7 +42,6 @@ import {
   zhipuRequestCompat,
   type ThinkingLevel,
 } from "@pi-desktop/shared";
-import { desktopCodexResponsesApi } from "./codex-prompt-cache.js";
 import { genericModelConfig } from "./model-capabilities.js";
 import { sessionAffinityCompat } from "./session-affinity.js";
 import type { ModelConfig } from "./thinking-level.js";
@@ -183,7 +183,7 @@ export function apiBindingForStyle(apiStyle?: string): ApiBinding {
       // Codex conversation envelope, which is not the public /v1/responses API.
       return {
         api: "openai-codex-responses",
-        adapter: desktopCodexResponsesApi,
+        adapter: openAICodexResponsesApi,
         defaultBaseUrl: "https://chatgpt.com/backend-api",
       };
     case "pi_messages":

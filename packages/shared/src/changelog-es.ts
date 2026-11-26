@@ -15,6 +15,8 @@ export const esEntries: ChangelogEntry[] = [
       "Los párrafos en persa, árabe y otros idiomas de derecha a izquierda que empiezan con una palabra en inglés ahora se muestran en la dirección correcta.",
       "El complemento Administrador de archivos 0.13.0 muestra de forma segura las imágenes Markdown en línea y ofrece vistas previas de hojas de cálculo de solo lectura.",
       "Corregido: bifurcar respuestas antiguas cargadas del historial, la sincronización de configuración que fallaba repetidamente tras borrar un registro en un lado, nombres de modelo recortados en Ajustes, el botón del panel de trabajo sobre la búsqueda y definiciones de herramientas rechazadas por algunos endpoints Responses.",
+      "Los saltos de línea ya no añaden líneas ni caracteres invisibles de más. Deshacer restaura la última línea vacía eliminada.",
+      "Las habilidades seleccionadas en el menú / aparecen como etiquetas individuales en el editor.",
       "Edita los roles y las habilidades incluidos en los ajustes de Modos, organiza roles privados de agente y limita las tareas delegadas a las herramientas y archivos necesarios.",
       "Sigue opcionalmente a los subagentes activos sobre el Composer y detén uno o todos sin detener al agente coordinador.",
       "Los comandos Bash de larga duración devuelven el control tras una espera inicial y siguen en segundo plano; opcionalmente informan del resultado y reanudan una conversación inactiva.",

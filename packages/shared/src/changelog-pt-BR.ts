@@ -15,6 +15,8 @@ export const ptBREntries: ChangelogEntry[] = [
       "Parágrafos em persa, árabe e outros idiomas da direita para a esquerda que começam com uma palavra em inglês agora aparecem na direção correta.",
       "O plugin Gerenciador de arquivos 0.13.0 exibe com segurança imagens Markdown embutidas e mostra prévias de planilhas somente leitura.",
       "Corrigido: bifurcar respostas antigas carregadas do histórico, sincronização de configuração falhando repetidamente após excluir um registro de um lado, nomes de modelos cortados em Configurações, o botão do painel de trabalho cobrindo a Pesquisa e definições de ferramentas rejeitadas por alguns endpoints Responses.",
+      "As quebras de linha não acrescentam mais linhas vazias nem caracteres invisíveis extras. Desfazer restaura a última linha vazia excluída.",
+      "As habilidades selecionadas no menu / aparecem como etiquetas individuais no campo de mensagem.",
       "Edite funções e habilidades incluídas nas configurações de Modos, organize funções privadas de agentes e limite tarefas delegadas às ferramentas e arquivos necessários.",
       "Opcionalmente acompanhe subagentes ativos acima do Composer e pare um ou todos sem interromper o agente coordenador.",
       "Comandos Bash longos devolvem o controle após a espera inicial e continuam em segundo plano; opcionalmente informam o resultado e retomam uma conversa ociosa.",

@@ -467,8 +467,13 @@ folder/mixed-selection behavior. No system clipboard contents are changed.
   `04-ux/09-interaction-patterns.md` §1.2
 - **Acceptance**: C (composer send)
 - **Milestone**: M2
-- **Status**: Source-level regression (`composer-ime.test.mjs`); full UI
-  keyboard journey remains Draft. Protocol smoke does not dispatch key events.
+- **Automation**: `pnpm test:e2e:composer-tail-line` mounts the production editor in
+  Electron. Type three lines, click the end of line one, insert one break, click
+  each painted line, then type and backspace at the end. Check the exact draft,
+  line geometry, selection and caret, including an empty last line, consecutive
+  breaks, native undo/redo of both insertion and Backspace, and IME preedit/commit. On a disposable desktop with
+  its own empty clipboard, add `--isolated-clipboard` to check native copy as well.
+  The full Settings-to-send journey remains Draft; this lane needs no provider.
 
 ## E2E-008e: Host speech transcribe and speak
 
@@ -1492,7 +1497,9 @@ folder/mixed-selection behavior. No system clipboard contents are changed.
   changes occur. The keyboard hint includes Shift+Enter and a submit hint, while the
   command/file hint includes `/` and `@`. The slash menu still contains `/new`,
   `/compact`, `/agent-mode`, `/plan-mode`, and `/goal-mode`, followed by a
-  Skills group at the bottom. Selecting a Skill inserts `/skill:<id>`; sending
+  Skills group at the bottom. Select a Skill mid-sentence and type its arguments;
+  verify the editor has one atomic Skill node, deletion removes the whole node,
+  and native undo restores it. The node serializes to `/skill:<id>` without an attachment; sending
   it keeps the typed command chip visible and the model calls `Skill` with the
   original ID before answering. Verify builtin, plugin, and user Skill prefixes,
   multiple inline references, and a prompt template sharing the unprefixed
@@ -4564,12 +4571,20 @@ command, a delegate, and an explicit Stop. Accepted input is delivered once.
   answer; the `Show thinking` preference on and off; the `Transcript display`
   preference at Flat, Commands first, and Fully folded; a restart with saved
   settings; legacy message-level transcript search targets.
-- **Steps:** In each mode, let the open live process settle untouched; it
-  closes without hiding the final answer, errors or pending actions. Repeat
-  with focus or selection inside a child: the automatic close waits until the
-  reader leaves, and reopening restores the nested choice. Check the settled
-  group action/count labels, and turn each auto-fold preference off and back on.
-  On a second turn, explicitly
+- **Steps:** In Commands first and Fully folded, start with an expanded current
+  group. Advance past a progress paragraph into another group while the turn is
+  still active. Verify that the previous group folds and the current group
+  remains open. Repeat with a running tool left behind in the previous group; it
+  stays open until that tool settles. Let the turn finish without interacting
+  and confirm the process closes so only the final answer (and any error or
+  pending-action surface) remains. Reopen it and confirm every settled group
+  and finished reasoning row starts folded, and that each header names the actions
+  it contains plus the call count
+  (`搜索并读取文件 · 12 次操作`). Confirm tool and search payloads stay closed.
+  Turn `Auto-fold finished groups` off and confirm every settled group opens
+  whatever its size, then turn it back on; turn `Auto-fold finished thinking`
+  off and confirm every reasoning row opens, then turn it back on. On a second
+  turn, explicitly
   open a completed group and confirm the choice survives subsequent updates; then
   close the turn's disclosure and confirm the group closes with it, and reopen to
   confirm the group choice is restored. In Fully folded, confirm run rows stay
@@ -4616,10 +4631,10 @@ command, a delegate, and an explicit Stop. Accepted input is delivered once.
   stay inside their groups and only ordinary assistant progress text splits a
   group, so the middle progress paragraph ends the preceding group and the
   following activity starts a new one. A group appears only with at least two
-  visible items; a singleton has no group. Every group stays open while its turn
-  runs; after completion both nested levels fold, so every settled group and
-  every reasoning row that is no longer streaming starts closed, whatever the
-  group's size. Only the reasoning a live turn is still streaming starts
+  visible items; a singleton has no group. An untouched group folds when it is
+  no longer current and has no running tool, search, or delegation, even before
+  the turn ends. Finished reasoning also starts closed. Only the reasoning a
+  live turn is still streaming starts
   expanded when `Show thinking` is on, and a group does not inherit open state
   from the reasoning inside it, so folding a group hides expanded reasoning.
   Turning off `Auto-fold finished groups` opens every settled group; turning off
@@ -4660,10 +4675,14 @@ command, a delegate, and an explicit Stop. Accepted input is delivered once.
   group presentation only; precise item-level transcript search targeting is out
   of scope and keeps the existing message-level search behavior.
 - **Automation:** `pnpm test:e2e:transcript` covers the command-first and
-  fully-folded layouts, active-to-completed disclosure, and reading holds.
-  `pnpm test:e2e:transcript-disclosure` verifies manual-open retention and viewport
-  anchoring; `turn-process.test.mjs` covers segmentation and
-  `activity-group-folding.test.mjs` covers settled defaults.
+  fully-folded layouts, group-to-group handoff while the turn continues,
+  active-to-completed process disclosure, automatic folding and reading holds,
+  and the activity issue
+  counter's inline layout at 320/800px and 100%/150% zoom in English and
+  Simplified Chinese; `pnpm test:e2e:transcript-disclosure` verifies manual-open
+  retention and viewport anchoring; `apps/desktop/test/turn-process.test.mjs`
+  covers mode segmentation, `apps/desktop/test/activity-group-folding.test.mjs`
+  covers the settled group defaults and the issue-counter contract,
   `apps/desktop/test/transcript-display-modes-ui.test.mjs` covers
   the renderer's mode wiring, Thinking defaults and TextShimmer,
   `apps/desktop/test/turn-process-header.test.mjs` covers the top-level header's
@@ -5028,28 +5047,6 @@ Bounded tail pages include compactions appended after the last message. Middle p
 ## E2E-ISSUE-2164
 
 While a checkpoint estimate supplies context occupancy, use its recorded provider/model capacity, or the current exact session binding for legacy checkpoints. Keep historical request usage unchanged. Unknown capacity is marked approximate. Verify 20,619 / 1,000,000 = 2%, unknown routes, legacy records and usage after a newer request with `compaction-context-usage.test.mjs`.
-
-## E2E-COMPACTION-occupancy: Refresh the composer ring after compaction
-
-- **Steps:** Start with 200K reported input in a 256K window. Complete the
-  manual `/compact` path with a persisted `tokensAfter` estimate of 24K and no
-  new messages. Inspect the ring in remaining/used modes, leave and reopen the
-  session, then report 11K on a new request. Load a legacy or invalid estimate.
-- **Expected:** Even with a cached transcript projection, the ring immediately
-  shows `≈91%` remaining or `≈9%` used. Inspector count/heading and accessible
-  name agree, and provider usage remains historical. Reopening preserves the
-  estimate. Valid local `tokensAfter` takes precedence over the upstream estimate
-  and uses the checkpoint model's window; a newer real report uses its own model
-  window and no `≈` (`4%` used here). Absent/invalid estimates use the established
-  fallback; failed or no-new-context compaction does not invent an estimate.
-- **Specs:** [Agent runtime](../../03-runtime/02-agent-runtime.md),
-  [Host RPC](../../03-runtime/06-host-rpc-protocol.md),
-  [last-request context occupancy](../../../adr/0193-last-request-context-occupancy.md).
-- **Acceptance:** C, F, Quality. **Milestone:** Maintenance.
-- **Status:** `context-compaction-user-path.test.mjs` exercises the production
-  store/API/preload/indicator with a fixture completion event. Runtime tests
-  verify estimation includes system/tool overhead; `scripts/e2e-smoke.mjs` and
-  Host transcript tests cover RPC/JSONL round-trip and legacy loading.
 
 ## E2E-ISSUE-2086-fork-selection
 

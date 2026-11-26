@@ -101,9 +101,16 @@ export function createTranscriptReadingRuntime({ get, set }: StoreAccess, read: 
       // A user navigation already in flight always wins over automatic restore.
       if (range.focus || range.loading) return false;
       if (range.messages.some((message) => message.id === position.messageId)) {
-        // A warm cache already reaches the live tail; preserve it without
-        // entering historical mode and hiding live status or permissions.
-        if (!previous && get().selectingSessionId === sessionId) publish(sessionId, range);
+        // The page already holds the bookmark, so a bounded read around it would
+        // only narrow the transcript. Re-selecting a retained session commits
+        // that page while `selectingSessionId` is still set and then swaps
+        // `messages` for the revalidated window, so publish the page as the
+        // reading range: that keeps the bookmarked row, and the reader's
+        // offset, across the swap. Skipping the read also matters because a
+        // window around a bookmark in a tail page reports `hasMoreAfter`, which
+        // paints the load-later affordance on a conversation nobody left.
+        if (get().selectingSessionId === sessionId && !previous?.restored)
+          publish(sessionId, { ...range, restored: true });
         return true;
       }
       const pending: TranscriptView = { ...range, restored: true, loading: "target" };
@@ -229,7 +236,7 @@ export function createTranscriptReadingRuntime({ get, set }: StoreAccess, read: 
         previous.activeSessionId === id &&
         !state.runningSessions[id] &&
         !previous.runningSessions[id] &&
-        !(previous.selectingSessionId === id && !view.focus) &&
+        !(view.restored && previous.selectingSessionId === id) &&
         state.messages !== previous.messages &&
         transcriptWasRewritten(previous.messages, state.messages);
       if (evicted || rewritten) clearTranscriptView(id);

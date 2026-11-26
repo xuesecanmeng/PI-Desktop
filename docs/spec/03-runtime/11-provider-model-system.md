@@ -99,15 +99,6 @@ dropped underscore headers. A published vendor host and the OpenCode path
 keep their current request bytes (issue #1634;
 `03-runtime/02-agent-runtime.md` §6.3).
 
-For `gpt-6.2-sol` and `gpt-6.2-astra` on the official ChatGPT Codex endpoint,
-the Desktop adapter moves the initial system prompt from `instructions` to
-the first `developer` message in `input`, after a leading `additional_tools`
-item if present. GPT-6.2 excludes top-level `instructions` from the cacheable
-prefix. The same rewrite runs before SSE and WebSocket continuation; it keeps
-the cache key, other request fields, and later instruction updates unchanged.
-Existing payload hooks still run and can override `instructions` or the model.
-Other models and endpoints keep their adapter's original request format.
-
 When an OAuth vendor is rebuilt around a local provider-row id, runtime keeps
 the native pi-ai transport metadata instead of treating the row as a generic
 OpenAI endpoint. GitHub Copilot requests retain the pinned model's IDE identity

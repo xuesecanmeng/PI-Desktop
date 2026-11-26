@@ -567,15 +567,6 @@ without persisting anything or changing the active checkpoint; installation
 re-estimates, appends through host-core, updates the active checkpoint, and
 emits `compaction_end`. The blocking path composes the two back to back.
 
-Installation also stores optional `tokensAfter` on the checkpoint and its
-completion mark: the complete compacted request budget, including system prompt
-and declared tools, with no second overhead adjustment. The renderer uses it as
-an approximate occupancy until newer parent-message usage arrives. It changes
-neither provider usage nor billing. The same estimate is stored in the opaque
-`details.contextTokens` for upstream compatibility. Readers fall back to that
-field when `tokensAfter` is absent or invalid, and to the last request when
-neither estimate is available (ADR 0193).
-
 **What survives a checkpoint.** A successful checkpoint leaves the model context
 as the summary plus, at most, one **user** message; assistant and tool messages
 are dropped from model context and remain in the visible transcript. The
@@ -1130,6 +1121,10 @@ Execution requires an agent-level mode or stage:
   from a private role's primary pin requires explicit approval for that task,
   in addition to model availability. Each fallback may select its own thinking
   level. Neither the bundle nor a task can change the parent session model.
+  Electron Main keeps the bundle in the catalog and complete Host snapshots.
+  The sidecar receives the mode's execution definition without bundle metadata
+  on prompt dispatch and run release; resolved skill and subagent catalogs
+  travel separately on launch.
   When a model key is not pre-resolved, the runtime asks Electron main to resolve it
   on-demand via the `provider.resolveSubagentModel` RPC. The started `Task`
   result details record the effective `modelId` and resolved `thinkingLevel`

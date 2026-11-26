@@ -15,6 +15,8 @@ export const enEntries: ChangelogEntry[] = [
       "Persian, Arabic and other right-to-left paragraphs that begin with an English word now display in the correct direction.",
       "The File Manager plugin 0.13.0 shows inline Markdown images safely and previews spreadsheets read-only.",
       "Fixed forking from older replies loaded from history, config sync failing repeatedly after a record was deleted on one side, clipped model names in Settings, the work-panel toggle covering conversation Search, and tool definitions rejected by some Responses endpoints.",
+      "Composer line breaks no longer add phantom lines or characters, and undo restores a deleted empty last line.",
+      "Skills selected from the / menu appear as individual chips in the composer.",
       "Edit bundled role and skill definitions in Modes, organize private agent roles, and scope delegated work to the tools and files each role needs.",
       "Optionally follow active subagents above the Composer and stop one or all without stopping the coordinator.",
       "Long-running Bash commands return control after an initial wait and can continue in the background; optionally report results and resume an idle conversation when finished.",

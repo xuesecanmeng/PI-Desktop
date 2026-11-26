@@ -85,7 +85,6 @@ export function contextCompactionMark(
     throughMessageId: record.throughMessageId,
     generation: checkpointGeneration(record.details),
     summaryTokens: estimateSummaryTokens(record.summary ?? ""),
-    ...(record.tokensAfter !== undefined ? { tokensAfter: record.tokensAfter } : {}),
     summarized: checkpointSummarized(record.details),
     ...(contextTokens !== undefined ? { contextTokens } : {}),
     ...(fallback ? { fallback } : {}),

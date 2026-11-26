@@ -4556,6 +4556,7 @@ mod tests {
                 allow_external_paths: true,
                 hashline: None,
                 visualization_root: None,
+                write_scope: None,
             },
         )
         .await;

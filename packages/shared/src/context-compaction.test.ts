@@ -61,12 +61,6 @@ describe("checkpointContextTokens", () => {
 });
 
 describe("contextCompactionMark", () => {
-  it("carries post-compaction occupancy without inventing it for legacy records", () => {
-    expect(contextCompactionMark(record({ tokensAfter: 21_000 }))).toMatchObject({ tokensAfter: 21_000 });
-    expect(contextCompactionMark(record({ tokensAfter: 0 }))).toMatchObject({ tokensAfter: 0 });
-    expect(contextCompactionMark(record())).not.toHaveProperty("tokensAfter");
-  });
-
   it("preserves the model that rebuilt the context", () => {
     expect(contextCompactionMark(record({ providerId: "provider", modelId: "current" })))
       .toMatchObject({ providerId: "provider", modelId: "current" });
