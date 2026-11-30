@@ -32,7 +32,7 @@ Also deny inside workspace (and inside the scratch or an approved external
 root) for:
 - `.git/objects/**`
 - private key patterns: `*.pem`, `*.key`, `id_rsa`, `id_ed25519`
-- credential files: `*.p12`, `*.pfx`, `credentials.json` (Google)
+- credential files: `*.p12`, `*.pfx`, `credentials.json` (Google), `.npmrc`
 
 On private `develop`, `.env` and `.env.*` use ordinary built-in file-tool
 policies: `Read`, `Write`, `Edit`, `Glob`, and `Grep` have no environment-file

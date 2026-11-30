@@ -149,6 +149,8 @@ export const SETTINGS_NAV: SettingsNavEntry[] = [
       "settings.contextUsageDisplay",
       "settings.contextUsageDisplayRemaining",
       "settings.contextUsageDisplayUsed",
+      "settings.sessionContextDefaultOpen",
+      "settings.sessionContextDefaultOpenDesc",
       "settings.smoothStreaming",
       "settings.smoothStreamingDesc",
       "settings.inlineVisualizations",

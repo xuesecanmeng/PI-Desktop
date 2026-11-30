@@ -25,6 +25,15 @@ it("retains the session source in the public result contract", () => {
 });
 
 describe("validateManifest", () => {
+  it("accepts only an explicit data-free collaboration sidebar opt-in", () => {
+    expect(validateManifest(base).ok).toBe(true);
+    expect(validateManifest({ ...base, contributes: { sessionCollaborationSidebar: true } }).ok).toBe(true);
+    for (const value of [false, null, "true", { component: "custom" }]) {
+      expect(validateManifest({ ...base, contributes: { sessionCollaborationSidebar: value } }).error)
+        .toMatch(/sessionCollaborationSidebar/);
+    }
+  });
+
   it("accepts and resolves English/Chinese panel titles", () => {
     const result = validateManifest({
       ...base,

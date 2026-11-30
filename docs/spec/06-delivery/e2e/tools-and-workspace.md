@@ -1273,8 +1273,14 @@ journeys cover successful reads, saves and directory browsing.
   The task header stays on one line. The expanded row shows the complete
   command above the output, preserving whitespace and wrapping to fit even
   before the task produces any output.
-  An ended task keeps its row only for a short grace window and can be closed
-  from the bar, so finished commands do not accumulate above the composer.
+  An ended task's row leaves the bar as soon as its end state arrives — only
+  the row whose output preview is open stays (the auto tab rule never switches
+  the panel away from an open read), and the pin ends when its preview leaves
+  the screen — collapse, or a switch to Todo — unless the task still runs: a
+  running task's preview survives the switch, while a task that ends while
+  hidden takes its row with it — and the tab badge falls with
+  the running count, so finished commands do not accumulate above the
+  composer (#2632, #2634).
   On Windows, include the [process snapshot clock check](release-and-platform.md#windows-background-process-snapshot-clock)
   so post-start descendants exit on Stop and quit without touching recycled PIDs.
 - **Specs linked**: `03-runtime/03-tools-and-permissions.md` (§5),
@@ -1289,9 +1295,9 @@ journeys cover successful reads, saves and directory browsing.
   and 390px widths. Host tests cover exit-before-drain and shutdown under output
   lock contention. The full agent-to-Desktop journey and an 83-minute paced
   100,000-line soak remain manual; the automated volume test is accelerated.
-  Renderer visibility (grace window, close action, pinned output preview) is
-  covered by `apps/desktop/test/background-tasks-bar-visibility.test.mjs` with a
-  controlled clock; the multi-second hand-off itself is not timed in Electron.)
+  Renderer visibility (live rows, close action, pinned output preview) is
+  covered by `apps/desktop/test/background-tasks-bar-visibility.test.mjs`; the
+  multi-second hand-off itself is not timed in Electron.)
 
 ## E2E-INTEGRATION-0210-session-task-dock
 
@@ -2207,18 +2213,18 @@ are withdrawn with ADR 0165.
 
 - **Preconditions:** Local private develop, a temporary workspace with synthetic
   `.env`, `.env.test`, `.env.example`, `.ENV.local`, a nested `.env.production`,
-  `server.pem`, `notes.txt`, and fixtures ignored by defaults or
+  `server.pem`, `.npmrc`, `notes.txt`, and fixtures ignored by defaults or
   `.pi-desktopignore`. Use Agent mode with the existing workspace permission policy.
 - **Steps:** Explicitly `Read` each environment file in a local session. `Write`
   and `Edit` environment variants, then read back the new values. Read
-  `server.pem` and try writing `keys/id_rsa` and `.env.private.key`. Compare
+  `server.pem` and `.npmrc`, and try writing `keys/id_rsa` and `.env.private.key`. Compare
   unscoped `Grep`/`Glob` with system `rg` and `PI_DESKTOP_DISABLE_RG=1`; repeat
   with an ignore rule for `.env.test` and explicitly search ignored directories.
 - **Expected:** Environment files follow normal tool and permission rules, not
   an environment-name denylist. Both search paths agree: unignored environment
   files can match; normally ignored files stay out of unscoped search but can
   be read explicitly, and explicit directory searches still work. Key and
-  credential suffix protections return `WORKSPACE_PATH_DENIED`, create no key
+  credential denylist protections return `WORKSPACE_PATH_DENIED`, create no key
   file, and hide denied files from search. Workspace containment, mode limits
   and plugin filesystem rules remain unchanged.
 - **Specs:** [Workspace ignore rules](../../03-runtime/15-workspace-ignore-rules.md),

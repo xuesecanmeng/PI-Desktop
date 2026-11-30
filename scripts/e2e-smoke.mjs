@@ -789,8 +789,8 @@ async function main() {
       });
       const ids = (messages) => messages.map((message) => message.id);
 
-      // One live branch, archived twice: the second archive must refresh the
-      // reference, not mint a variant.
+      // Create a real revision through regeneration, then restore it as the
+      // live branch. Stamping a prompt alone does not create a revision row.
       const first = randomUUID();
       const firstAnswer = randomUUID();
       const laterAnswer = randomUUID();
@@ -804,6 +804,9 @@ async function main() {
       const seeded = await host.call("session.saveRevision", {
         sessionId, rootUserId: first, messages: [firstPrompt, firstResponse], makeActive: true,
       });
+
+      // Archiving the same live branch twice must refresh the reference,
+      // not mint another variant.
       const archived = await host.call("session.saveActiveRevision", { sessionId });
       await append(assistant(laterAnswer, "a later answer on the same branch"));
       const refreshed = await host.call("session.saveActiveRevision", { sessionId });
