@@ -122,11 +122,23 @@ export function useChatFileMenu() {
   const { contextMenu, openContextMenu, closeContextMenu } = useContextMenu();
   useEffect(() => closeContextMenu, [closeContextMenu, resolveRef]);
   const openFileMenu = useCallback(
-    (event: ReactMouseEvent<HTMLElement>, target: ChatFileMenuTarget) => {
-      const updateItems = openContextMenu(event, { items: fileMenuItems(target) });
-      if (!isHtmlFilePath(target.path)) return;
+    (
+      event: ReactMouseEvent<HTMLElement>,
+      target: ChatFileMenuTarget | null,
+      leadingItems: readonly ContextMenuItem[] = [],
+    ) => {
+      const itemsFor = (resolved?: ResolvedChatFileRef): ContextMenuItem[] => {
+        const fileItems = target ? fileMenuItems(target, resolved) : [];
+        if (leadingItems.length === 0) return fileItems;
+        return [
+          ...leadingItems,
+          ...fileItems.map((item, index) => index === 0 ? { ...item, separatorBefore: true } : item),
+        ];
+      };
+      const updateItems = openContextMenu(event, { items: itemsFor() });
+      if (!target || !isHtmlFilePath(target.path)) return;
       void resolveRef(target.path, target.baseDir).then((resolved) => {
-        if (resolved && !resolved.isDirectory) updateItems?.(fileMenuItems(target, resolved));
+        if (resolved && !resolved.isDirectory) updateItems?.(itemsFor(resolved));
       });
     },
     [fileMenuItems, openContextMenu, resolveRef],

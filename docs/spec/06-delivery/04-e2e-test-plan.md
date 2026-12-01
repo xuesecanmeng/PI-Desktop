@@ -230,6 +230,7 @@ identify the platform validation still needed.
 | A / F / Quality — Native Windows fullscreen, corners, and snap | [E2E-167](e2e/ui-shell.md#e2e-167-window-edge-resize-stays-smooth-and-persists-the-settled-bounds) |
 | B / C / F / Quality — Recent selections and per-session thinking | [E2E-MODEL-recent-session-configuration](e2e/providers-and-models.md#e2e-model-recent-session-configuration-composer-recent-chat-models) |
 | C / D / F / Security / Quality — Explicit file links and native destinations | [E2E-CHAT-explicit-file-links-and-native-windows-destinations](e2e/conversation.md#e2e-chat-explicit-file-links-and-native-windows-destinations), [E2E-FILE-opening-preferences-and-directories](e2e/conversation.md#e2e-file-opening-preferences-and-directories) |
+| B / Quality — Model limit presets and list layout | E2E-MODELS-list-layout |
 | C / E / Security / Quality — Gemini work setup | E2E-LIVE-VOICE-gemini-work-schema |
 | C / Quality — Continue after malformed tool output | E2E-RUNTIME-malformed-tool-call-continue-recovery |
 | B / Security / Quality — Optional provider client certificate requests | E2E-PROVIDER-optional-client-certificate |
