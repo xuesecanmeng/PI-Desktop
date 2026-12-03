@@ -46,7 +46,7 @@ when macOS `iconutil` is available, without overwriting the canonical source.
 ### Local Windows develop packages
 
 For a bounded agent workflow and exception-only environment guidance, use the
-[project packaging skill](../../../.agents/skills/develop-windows-packaging/SKILL.md).
+[project packaging skill](https://github.com/xuesecanmeng/PI-Desktop/blob/develop/.agents/skills/develop-windows-packaging/SKILL.md).
 
 For the local `develop` packaging policy in `AGENTS.md`, complete the normal
 workspace dependency, release-host, runtime-bundle, and desktop builds, then
